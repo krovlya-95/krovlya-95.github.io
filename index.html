@@ -699,11 +699,12 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
     return {
       v: 1, savedId: null, num: nextNum(), date: today(),
       client: '', phone: '', address: '',
-      roofType: 'hip', cover: 'metal', angle: '30', angleMode: 'h', ridgeH: '2,6', overhang: '0,5',
-      length: '12', width: '9', rects: [{ l: '12', w: '9' }, { l: '6', w: '5' }], perimeter: '', walls: null,
+      // новая смета — пустая: размеры вводит мастер, в форме нет примерных чисел
+      roofType: 'hip', cover: 'metal', angle: '', angleMode: 'h', ridgeH: '', overhang: '',
+      length: '', width: '', rects: [{ l: '', w: '' }], perimeter: '', walls: null,
       manualLen: false, len: { ridge: '', hip: '', valley: '', eaves: '', gable: '', abut: '' },
-      insulOn: false, insulThick: '150', drainOn: true, drains: '4', drainH: '3,5',
-      soffitOn: true, laborOn: true, waste: '10', discount: '0',
+      insulOn: false, insulThick: '', drainOn: false, drains: '', drainH: '',
+      soffitOn: false, laborOn: true, waste: '10', discount: '',
       qty: {}, off: {}, extras: [], lineOv: {}, hipAngle: '', wallSlopes: false
     };
   }
@@ -712,6 +713,17 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
   var catalog = lsGet(KEY.cat, null) || defaultCatalog();
   var company = lsGet(KEY.co, null) || defaultCompany();
   var P = lsGet(KEY.proj, null) || newProject();
+  // старый черновик с примерными числами (12×9, конёк 2,6), который никто не трогал, — заменить пустой сметой
+  function isOldDemo(p) {
+    var demoWalls = ['17,64', '28,52', '7,28', '11,89', '10,36', '16,63'];
+    var wallsDemo = !p.walls || (p.walls.length === 6 && p.walls.every(function (w, i) { return String(w.len) === demoWalls[i]; }));
+    return !p.savedId && !p.client && !p.phone && !p.address && String(p.length) === '12' && String(p.width) === '9' &&
+      String(p.ridgeH) === '2,6' && wallsDemo && !(p.extras && p.extras.length) && !Object.keys(p.qty || {}).length &&
+      !Object.keys(p.lineOv || {}).length;
+  }
+  if (isOldDemo(P)) {
+    var keepNum = P.num; P = newProject(); P.num = keepNum || P.num; lsSet(KEY.proj, P);
+  }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   var tab = lsGet(KEY.tab, 'object');
@@ -734,7 +746,8 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
     t: [['R', '16'], ['D', '7'], ['L', '5'], ['D', '6'], ['L', '6'], ['U', '6'], ['L', '5'], ['U', '7']],
     p: [['R', '16'], ['D', '12'], ['L', '5'], ['U', '6'], ['L', '6'], ['D', '6'], ['L', '5'], ['U', '12']]
   };
-  function preset(k) { return PRESETS[k].map(function (w) { return { d: w[0], len: w[1] }; }); }
+  // форма дома: только направления стен, длины пустые — их вводит мастер
+  function preset(k) { return PRESETS[k].map(function (w) { return { d: w[0], len: '' }; }); }
   function wlen(v) { var n = num(v); return n > 100 ? n / 100 : n; } // больше 100 — это сантиметры
   function letter(i) { var s = ''; do { s = String.fromCharCode(65 + i % 26) + s; i = Math.floor(i / 26) - 1; } while (i >= 0); return s; }
   function m2s(m) { return String(Math.round(m * 100) / 100).replace('.', ','); }
