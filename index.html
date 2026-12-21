@@ -401,6 +401,8 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
           <label class="field"><span>Свес, м</span><input class="inp" id="f-overhang" data-f="overhang" type="text" inputmode="decimal" autocomplete="off"></label>
         </div>
         <p class="hint" id="degHint" style="margin:0"></p>
+        <label class="field" id="ridgeLenBox"><span>Длина конька по факту, м</span><input class="inp" id="f-ridgeLen" data-f="ridgeLen" type="text" inputmode="decimal" autocomplete="off" placeholder="Пусто — скаты одинаковые"></label>
+        <p class="hint" id="ridgeLenHint" style="margin:0"></p>
         <label class="field" id="hipAngleBox"><span>Уклон вальм (торцы по ширине), градусов</span><input class="inp" id="f-hipAngle" data-f="hipAngle" type="text" inputmode="decimal" autocomplete="off" placeholder="Пусто — как основной"></label>
       </div>
     </div>
@@ -705,7 +707,7 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
       manualLen: false, len: { ridge: '', hip: '', valley: '', eaves: '', gable: '', abut: '' },
       insulOn: false, insulThick: '', drainOn: false, drains: '', drainH: '',
       soffitOn: false, laborOn: true, waste: '10', discount: '',
-      qty: {}, off: {}, extras: [], lineOv: {}, hipAngle: '', wallSlopes: false
+      qty: {}, off: {}, extras: [], lineOv: {}, hipAngle: '', wallSlopes: false, ridgeLen: ''
     };
   }
 
@@ -1118,13 +1120,51 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
     return Math.atan(h / run) * 180 / Math.PI;
   }
 
+  // вальмовая крыша на прямоугольном доме: мастер знает длину конька по факту.
+  // Основные скаты — по высоте конька/уклону, торцы (вальмы) — такой уклон, чтобы конёк вышел заданной длины.
+  function ridgeFit(p) {
+    var R = num(p.ridgeLen), deg = num(p.angle);
+    if (!(R > 0) || !(deg > 0) || (p.roofType !== 'hip' && p.roofType !== 'plan')) return p;
+    var o = Math.max(0, num(p.overhang)), lx, ly;
+    if (p.roofType === 'hip') { lx = num(p.length); ly = num(p.width); }
+    else {
+      var tp = tracePoly(p.walls);
+      if (!tp.closed || tp.pts.length !== 4) return p;
+      var xs = tp.pts.map(function (q) { return q[0]; }), ys = tp.pts.map(function (q) { return q[1]; });
+      lx = Math.max.apply(null, xs) - Math.min.apply(null, xs); ly = Math.max.apply(null, ys) - Math.min.apply(null, ys);
+    }
+    if (!(lx > 0) || !(ly > 0)) return p;
+    var longX = lx >= ly, L = (longX ? lx : ly) + 2 * o, W = (longX ? ly : lx) + 2 * o;
+    if (!(R < L)) return p;
+    var e = (L - R) / 2; // заход вальмы по горизонтали (от свеса до конца конька)
+    var endDeg = Math.atan(Math.tan(deg * Math.PI / 180) * (W / 2) / e) * 180 / Math.PI;
+    endDeg = Math.round(endDeg * 100) / 100;
+    var p2 = {}; Object.keys(p).forEach(function (k) { p2[k] = p[k]; });
+    var a = String(endDeg).replace('.', ',');
+    if (p.roofType === 'hip') {
+      if (!longX) { p2.length = p.width; p2.width = p.length; }
+      p2.hipAngle = a;
+    } else {
+      // стены вдоль короткой стороны — торцы
+      p2.walls = p.walls.map(function (w) {
+        var horiz = w.d === 'L' || w.d === 'R', isEnd = longX ? !horiz : horiz;
+        return { d: w.d, len: w.len, a: isEnd ? a : String(deg).replace('.', ',') };
+      });
+      p2.wallSlopes = true;
+    }
+    p2.ridgeFit = { len: R, end: endDeg, main: deg };
+    return p2;
+  }
+
   function geometry(p) {
     if (p.angleMode === 'h') {
       var p2 = {}; Object.keys(p).forEach(function (k) { p2[k] = p[k]; });
       p2.angle = Math.round(degFromHeight(p) * 100) / 100;
       p = p2;
     }
+    p = ridgeFit(p);
     var g = geometryBase(p);
+    if (p.ridgeFit) g.ridgeFit = p.ridgeFit;
     if (g.ok && p.roofType !== 'complex') {
       var R0 = planData(p, g);
       if (R0) {
@@ -1698,7 +1738,7 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
   /* ---------- вкладка «Объект» ---------- */
   function fillObject() {
     if (!P.angleMode) P.angleMode = 'deg';
-    ['client', 'phone', 'address', 'angle', 'ridgeH', 'overhang', 'hipAngle', 'length', 'width', 'perimeter', 'insulThick', 'drains', 'drainH', 'waste'].forEach(function (f) {
+    ['client', 'phone', 'address', 'angle', 'ridgeH', 'ridgeLen', 'overhang', 'hipAngle', 'length', 'width', 'perimeter', 'insulThick', 'drains', 'drainH', 'waste'].forEach(function (f) {
       var el = $('f-' + f); if (el && document.activeElement !== el) el.value = P[f] == null ? '' : P[f];
     });
     ['manualLen', 'insulOn', 'drainOn', 'soffitOn', 'laborOn', 'wallSlopes'].forEach(function (f) { var el = $('f-' + f); if (el) el.checked = !!P[f]; });
@@ -1729,7 +1769,13 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
     $('planDims').hidden = !isPlan;
     if (isPlan) wallStatus();
     $('planCard').hidden = complex;
-    $('hipAngleBox').hidden = P.roofType !== 'hip';
+    $('hipAngleBox').hidden = P.roofType !== 'hip' || num(P.ridgeLen) > 0;
+    var rlShow = P.roofType === 'hip' || (P.roofType === 'plan' && tracePoly(P.walls).pts.length === 4);
+    $('ridgeLenBox').hidden = !rlShow;
+    $('ridgeLenHint').hidden = !rlShow;
+    $('ridgeLenHint').textContent = !rlShow ? '' : g.ridgeFit
+      ? 'Вальмы (торцы) получаются круче: ' + fmt(g.ridgeFit.end, 1) + '° при основных скатах ' + fmt(g.ridgeFit.main, 1) + '°.'
+      : (num(P.ridgeLen) > 0 && g.ok ? 'Длина конька должна быть меньше длины дома со свесами.' : 'Если торцы круче основных скатов — впишите длину конька, приложение подберёт уклон вальм.');
     var hMode = P.angleMode === 'h';
     $('ridgeHBox').hidden = !hMode; $('angleBox').hidden = hMode;
     $('degHint').textContent = hMode
