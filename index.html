@@ -125,6 +125,9 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
 .seg.c4 { grid-template-columns: 1fr 1fr; }
 .seg.c3 { grid-template-columns: 1fr 1fr 1fr; }
 .seg.c2 { grid-template-columns: 1fr 1fr; }
+/* быстрый режим: только главные поля */
+body.quick .adv { display: none !important; }
+.modebar { margin: 0 0 12px; }
 .seg button {
   min-height: 48px; padding: 8px 6px; border-radius: 10px;
   border: 1px solid var(--line); background: var(--surface-2);
@@ -365,6 +368,10 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
 
   <!-- ================= ОБЪЕКТ ================= -->
   <section class="view v-object" id="v-object">
+    <div class="seg c2 modebar" role="group" aria-label="Режим">
+      <button type="button" data-act="mode" data-val="quick">Быстрая смета</button>
+      <button type="button" data-act="mode" data-val="full">Подробно</button>
+    </div>
 
     <div class="card">
       <h2>Заказчик</h2>
@@ -391,7 +398,7 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
           <button type="button" data-act="seg" data-f="cover" data-val="prof">Профнастил</button>
           <button type="button" data-act="seg" data-f="cover" data-val="soft">Гибкая черепица</button>
         </div>
-        <div class="seg c2" role="group" aria-label="Как задать уклон">
+        <div class="seg c2 adv" role="group" aria-label="Как задать уклон">
           <button type="button" data-act="seg" data-f="angleMode" data-val="h">Высота конька</button>
           <button type="button" data-act="seg" data-f="angleMode" data-val="deg">Уклон, градусы</button>
         </div>
@@ -403,7 +410,7 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
         <p class="hint" id="degHint" style="margin:0"></p>
         <label class="field" id="ridgeLenBox"><span>Длина конька по факту, м</span><input class="inp" id="f-ridgeLen" data-f="ridgeLen" type="text" inputmode="decimal" autocomplete="off" placeholder="Пусто — скаты одинаковые"></label>
         <p class="hint" id="ridgeLenHint" style="margin:0"></p>
-        <label class="field" id="hipAngleBox"><span>Уклон вальм (торцы по ширине), градусов</span><input class="inp" id="f-hipAngle" data-f="hipAngle" type="text" inputmode="decimal" autocomplete="off" placeholder="Пусто — как основной"></label>
+        <label class="field adv" id="hipAngleBox"><span>Уклон вальм (торцы по ширине), градусов</span><input class="inp" id="f-hipAngle" data-f="hipAngle" type="text" inputmode="decimal" autocomplete="off" placeholder="Пусто — как основной"></label>
       </div>
     </div>
 
@@ -428,7 +435,7 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
           <button type="button" class="btn small" data-act="wpreset" data-k="p">П</button>
         </div>
         <p class="note">Обойдите дом по наружным стенам от угла <b>A</b>: для каждой стены — направление и длина. Метры (17,64) или сантиметры (1764). Углы — прямые.</p>
-        <div class="tgl"><label for="f-wallSlopes">Разные уклоны по стенам<small>Например, вальмы круче основных скатов</small></label><span class="sw"><input type="checkbox" id="f-wallSlopes" data-f="wallSlopes"><i></i></span></div>
+        <div class="tgl adv"><label for="f-wallSlopes">Разные уклоны по стенам<small>Например, вальмы круче основных скатов</small></label><span class="sw"><input type="checkbox" id="f-wallSlopes" data-f="wallSlopes"><i></i></span></div>
         <div id="walls" class="walls"></div>
         <div class="row-btns">
           <button type="button" class="btn small" data-act="wadd">+ Стена</button>
@@ -438,7 +445,7 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
       </div>
     </div>
 
-    <div class="card" id="planCard">
+    <div class="card adv" id="planCard">
       <h2>План кровли</h2>
       <div class="plan2d" id="plan2d"></div>
       <div class="legend" aria-hidden="true">
@@ -471,7 +478,7 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
       <p class="hint" id="g-hint">Площадь скатов = площадь по плану ÷ cos(уклон). Формула точная, когда все скаты имеют одинаковый уклон.</p>
     </div>
 
-    <div class="card">
+    <div class="card adv">
       <h2>Погонаж, м.п.</h2>
       <div class="tgl" id="manualRow"><label for="f-manualLen">Задать вручную<small>Например, по чертежу</small></label><span class="sw"><input type="checkbox" id="f-manualLen" data-f="manualLen"><i></i></span></div>
       <div class="grid3" style="margin-top:8px">
@@ -485,7 +492,7 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
       <p class="hint" id="lenHint"></p>
     </div>
 
-    <div class="card">
+    <div class="card adv">
       <h2>Опции</h2>
       <div class="tgl"><label for="f-insulOn">Утепление</label><span class="sw"><input type="checkbox" id="f-insulOn" data-f="insulOn"><i></i></span></div>
       <div class="sub" id="insulBox"><label class="field"><span>Толщина утеплителя, мм</span><input class="inp" id="f-insulThick" data-f="insulThick" type="text" inputmode="decimal" autocomplete="off"></label></div>
@@ -729,6 +736,13 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   var tab = lsGet(KEY.tab, 'object');
+  var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
+  function applyMode() {
+    document.body.classList.toggle('quick', mode === 'quick');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-act="mode"]'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-val') === mode ? 'true' : 'false');
+    });
+  }
   var openPriceId = null;
 
   var saveTimer = null;
@@ -2013,6 +2027,7 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
     var act = btn.getAttribute('data-act'), id = btn.getAttribute('data-id');
 
     if (act === 'tab') { showTab(btn.getAttribute('data-tab')); return; }
+    if (act === 'mode') { mode = btn.getAttribute('data-val'); lsSet('krv.mode.v1', mode); applyMode(); return; }
     if (act === 'rot') { viewIdx = (viewIdx + 1) % VIEWS.length; $('roof3d').innerHTML = roofSVG(P, 'o'); return; }
     if (act === 'seg') {
       var f = btn.getAttribute('data-f'), val = btn.getAttribute('data-val');
@@ -2175,6 +2190,7 @@ textarea.inp { min-height: 90px; font-size: 13px; font-family: ui-monospace, Men
 
   /* ---------- запуск ---------- */
   function init() {
+    applyMode();
     if (ARTIFACT) { $('shareBtns').hidden = true; }
     else if (!navigator.share) { $('btnShare').hidden = true; $('shareBtns').style.gridTemplateColumns = '1fr'; }
     document.addEventListener('click', onClick);
