@@ -1643,6 +1643,12 @@ body.quick .adv { display: none !important; }
       dims += text(m[0], m[1], cmTxt(L), 'var(--fg)', !horiz, 500);
     }
     W.forEach(function (a, i) { dim(a, W[(i + 1) % n], R.outW[i], d1); });
+    // свес: подпись на каждой стороне, как в тетради мастера
+    if (o > 0) W.forEach(function (a, i) {
+      var b = W[(i + 1) % n], nr = R.outW[i], horiz = Math.abs(b[1] - a[1]) < 1e-9;
+      var t = 0.82, q = [a[0] + (b[0] - a[0]) * t + nr[0] * (o + fs * 0.62), a[1] + (b[1] - a[1]) * t + nr[1] * (o + fs * 0.62)];
+      dims += text(q[0], q[1], 'свес ' + cmInt(o), 'var(--muted)', !horiz, 600);
+    });
     function sideHasFull(axis, val, span) {
       return W.some(function (a, i) {
         var b = W[(i + 1) % n];
