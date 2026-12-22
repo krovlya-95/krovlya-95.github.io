@@ -463,6 +463,10 @@ body.quick .adv { display: none !important; }
 
     <div class="card adv" id="planCard">
       <h2>План кровли</h2>
+      <div class="seg c2" role="group" aria-label="Длины на плане" style="margin-bottom:10px">
+        <button type="button" data-act="planlen" data-val="wall">От стены</button>
+        <button type="button" data-act="planlen" data-val="eave">Со свесом</button>
+      </div>
       <div class="plan2d" id="plan2d"></div>
       <div class="legend" aria-hidden="true">
         <span><i class="lg lg-ridge"></i>Конёк</span>
@@ -629,6 +633,7 @@ body.quick .adv { display: none !important; }
         <p><b>Высота конька над стенами</b> — от верха стены до конька, в метрах. По ней приложение считает уклон, он показан под полями.</p>
         <p>Если удобнее в градусах — в режиме «Подробно» переключите на <b>Уклон, градусы</b>.</p>
         <p><b>Свес</b> — на сколько кровля выходит за стену, в метрах. 40 см = <b>0,4</b>. Свес входит в площадь, стропила и карниз. Если оставить пустым — считается без свеса, и смета выйдет меньше.</p>
+        <p>Дом меряйте <b>от стены</b>, а свес ставьте отдельно — какой хочет заказчик. Поменяли свес — длины от стены на плане не меняются, меняются только материалы и сумма.</p>
       </details>
 
       <details><summary>Длина конька по факту</summary>
@@ -651,8 +656,9 @@ body.quick .adv { display: none !important; }
 
       <details><summary>План кровли: что значат линии</summary>
         <div class="lgrow"><span><i style="background:var(--l-ridge)"></i>конёк и рёбра</span><span><i style="background:var(--l-valley)"></i>ендовы</span><span><i style="background:var(--l-raf)"></i>стропила</span><span><i style="background:var(--muted)"></i>свес (пунктир)</span></div>
-        <p>На каждой линии написано, что это и длина в сантиметрах: «конёк 1270», «ребро 535», «стр. 437», «свес 40». Длины — по скату, со свесом.</p>
-        <p><b>Исправить размер:</b> нажмите на число на плане или на кнопку <b>✎ Исправить размеры вручную</b> и впишите фактическую длину. Исправленное число помечается звёздочкой *. <b>Сбросить все правки</b> — вернуть расчёт.</p>
+        <p>На каждой линии написано, что это и длина в сантиметрах: «конёк 1270», «ребро 474», «стр. 392», «свес 40». Длины — по скату.</p>
+        <p>Над планом переключатель: <b>От стены</b> — длины без свеса, как в тетради; <b>Со свесом</b> — до края кровли. Смета от этого не меняется: материалы всегда считаются со свесом.</p>
+        <p><b>Исправить размер:</b> нажмите на число на плане или на кнопку <b>✎ Исправить размеры вручную</b> и впишите фактическую длину. Исправленное число помечается звёздочкой *. Если исправляли в режиме «От стены», свес приложение добавит само, и правка останется, даже если поменять свес. <b>Сбросить все правки</b> — вернуть расчёт.</p>
       </details>
 
       <details><summary>Схема и площадь</summary>
@@ -895,9 +901,14 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '1.7 от 22.12.2026';
+  var APP_VERSION = '1.8 от 23.12.2026';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
+  function applyPlanLen() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-act="planlen"]'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-val') === planLen ? 'true' : 'false');
+    });
+  }
   function applyMode() {
     document.body.classList.toggle('quick', mode === 'quick');
     Array.prototype.forEach.call(document.querySelectorAll('[data-act="mode"]'), function (b) {
@@ -1256,21 +1267,59 @@ body.quick .adv { display: none !important; }
     var p1 = Math.round(a[0] * 100) + ',' + Math.round(a[1] * 100), p2 = Math.round(b[0] * 100) + ',' + Math.round(b[1] * 100);
     return kind + ':' + (p1 < p2 ? p1 + ';' + p2 : p2 + ';' + p1);
   }
-  function ovLen(v) { var n = num(v); return n >= 50 ? n / 100 : n; }
-  function withOv(R, p) {
+  function ovLen(v) { var n = num(String(v).replace(/^w:/, '')); return n >= 50 ? n / 100 : n; }
+  function inPoly(q, poly) {
+    var c = false;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      var a = poly[i], b = poly[j];
+      if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) c = !c;
+    }
+    return c;
+  }
+  // какая часть отрезка (в плане) лежит над домом, внутри стен
+  function fracInside(a, b, poly) {
+    var ts = [0, 1], dx = b[0] - a[0], dy = b[1] - a[1];
+    for (var i = 0; i < poly.length; i++) {
+      var p1 = poly[i], p2 = poly[(i + 1) % poly.length], ex = p2[0] - p1[0], ey = p2[1] - p1[1];
+      var den = dx * ey - dy * ex; if (Math.abs(den) < 1e-12) continue;
+      var t = ((p1[0] - a[0]) * ey - (p1[1] - a[1]) * ex) / den, u = ((p1[0] - a[0]) * dy - (p1[1] - a[1]) * dx) / den;
+      if (t > 0 && t < 1 && u >= -1e-9 && u <= 1 + 1e-9) ts.push(t);
+    }
+    ts.sort(function (x, y) { return x - y; });
+    var f = 0;
+    for (var k = 0; k < ts.length - 1; k++) {
+      var tm = (ts[k] + ts[k + 1]) / 2;
+      if (inPoly([a[0] + dx * tm, a[1] + dy * tm], poly)) f += ts[k + 1] - ts[k];
+    }
+    return f;
+  }
+  // R — кровля со свесом, RW — та же кровля, посчитанная от стен (свес 0): так меряет мастер.
+  // Длина «от стены» не зависит от свеса; правки «от стены» (w:...) хранятся по линиям RW и не теряются при смене свеса.
+  function withOv(R, p, RW) {
     var ov = p.lineOv || {}, res = {}, any = false;
     Object.keys(R).forEach(function (k) { res[k] = R[k]; });
-    function map(list, kindOf) {
-      return (list || []).map(function (s) {
+    function good(v) { return v != null && String(v).trim() !== '' && ovLen(v) > 0; }
+    function map(list, twins, kindOf) {
+      var tw = twins && twins.length === (list || []).length && twins.every(function (t, i) { return kindOf(t) === kindOf(list[i]); }) ? twins : null;
+      return (list || []).map(function (s, i) {
         var c = {}; Object.keys(s).forEach(function (k) { c[k] = s[k]; });
         c.key = lineKey(kindOf(s), s.a, s.b); c.calc = s.len;
-        var v = ov[c.key];
-        if (v != null && String(v).trim() !== '' && ovLen(v) > 0) { c.len = ovLen(v); c.ov = true; any = true; }
+        if (tw) { c.keyW = lineKey(kindOf(s), tw[i].a, tw[i].b); c.calcW = tw[i].len; }
+        else {
+          // запасной путь: доля линии над домом; линии целиком по краю свеса (фронтоны) не делим
+          var fr = R.W && R.o > 0 ? fracInside(s.a, s.b, R.W) : 1;
+          c.keyW = c.key; c.calcW = fr > 0.05 ? s.len * fr : s.len;
+        }
+        c.ext = c.calc - c.calcW;
+        var vW = ov[c.keyW], v = ov[c.key];
+        if (good(vW) && /^w:/.test(String(vW))) { c.len = ovLen(vW) + c.ext; c.ov = true; any = true; }
+        else if (good(v) && !/^w:/.test(String(v))) { c.len = ovLen(v); c.ov = true; any = true; }
+        c.lenW = c.len - c.ext;
         return c;
       });
     }
-    res.lines = map(R.lines, function (s) { return s.type; });
-    res.rafters = map(R.rafters, function () { return 'raf'; });
+    res.lines = map(R.lines, RW && RW.lines, function (s) { return s.type; });
+    res.rafters = map(R.rafters, RW && RW.rafters, function () { return 'raf'; });
     res.anyOv = any;
     return res;
   }
@@ -1337,13 +1386,20 @@ body.quick .adv { display: none !important; }
       p2.angle = Math.round(degFromHeight(p) * 100) / 100;
       p = p2;
     }
+    var pIn = p;
     p = ridgeFit(p);
     var g = geometryBase(p);
     if (p.ridgeFit) g.ridgeFit = p.ridgeFit;
     if (g.ok && p.roofType !== 'complex') {
-      var R0 = planData(p, g);
+      var R0 = planData(p, g), RW = null;
+      if (R0 && num(pIn.overhang) > 0) {
+        var p0 = {}; Object.keys(pIn).forEach(function (k) { p0[k] = pIn[k]; }); p0.overhang = '';
+        p0 = ridgeFit(p0);
+        var g0 = geometryBase(p0);
+        if (g0.ok) RW = planData(p0, g0);
+      }
       if (R0) {
-        g.R2 = withOv(R0, p);
+        g.R2 = withOv(R0, p, RW);
         if (g.R2.anyOv) {
           var sums = { ridge: 0, hip: 0, valley: 0, gable: 0, abut: 0 };
           g.R2.lines.forEach(function (s) { if (OV_TYPE[s.type]) sums[OV_TYPE[s.type]] += s.len; });
@@ -1801,6 +1857,8 @@ body.quick .adv { display: none !important; }
   function cmInt(m) { return String(Math.round(m * 100)); }
   function cmTxt(m) { var v = Math.round(m * 1000) / 10; return (Math.abs(v % 1) < 0.05 ? String(Math.round(v)) : v.toFixed(1)).replace('.', ','); }
 
+  var planLen = lsGet('krv.planlen.v1', 'wall'); // 'wall' — длины от стены (как меряет мастер), 'eave' — со свесом
+  function shownLen(s) { return planLen === 'wall' ? s.lenW : s.len; }
   function planSVG(p) {
     var g = geometry(p);
     if (!g.ok) return '<div class="r3d-empty">' + esc(g.warn || 'Введите размеры дома') + '</div>';
@@ -1839,7 +1897,7 @@ body.quick .adv { display: none !important; }
       var dx = r.b[0] - r.a[0], dy = r.b[1] - r.a[1], L = Math.sqrt(dx * dx + dy * dy) || 1;
       var m = [r.a[0] + dx * 0.22, r.a[1] + dy * 0.22], nn = [-dy / L, dx / L];
       var off = Math.abs(dx) > Math.abs(dy) ? fs * 0.75 : fs * 1.2;
-      lbl += text(m[0] + nn[0] * off, m[1] + nn[1] * off, 'стр. ' + cmInt(r.len) + (r.ov ? '*' : ''), 'var(--l-raf)', false, r.ov ? 800 : 600, r.key);
+      lbl += text(m[0] + nn[0] * off, m[1] + nn[1] * off, 'стр. ' + cmInt(shownLen(r)) + (r.ov ? '*' : ''), 'var(--l-raf)', false, r.ov ? 800 : 600, r.key);
     });
     var order = { rake: 0, top: 0, valley: 1, hip: 2, ridge: 3 };
     (R.lines || []).slice().sort(function (a, b) { return order[a.type] - order[b.type]; }).forEach(function (s) {
@@ -1850,15 +1908,15 @@ body.quick .adv { display: none !important; }
       var lab = function (v) { return (NAME[s.type] || '') + cmInt(v); };
       if (s.type === 'ridge') {
         // подпись конька — над линией, чтобы не закрыть стропила
-        if (L > fs * 6) lbl += text(s.a[0] + dx * 0.3, s.a[1] + dy * 0.3, lab(s.len) + (s.ov ? '*' : ''), col, false, s.ov ? 800 : 600, s.key);
+        if (L > fs * 6) lbl += text(s.a[0] + dx * 0.3, s.a[1] + dy * 0.3, lab(shownLen(s)) + (s.ov ? '*' : ''), col, false, s.ov ? 800 : 600, s.key);
         else {
           var nr = Math.abs(dx) > Math.abs(dy) ? [0, -fs * 1.1] : [fs * 1.8, 0];
-          lbl += text(m[0] + nr[0], m[1] + nr[1], lab(s.len) + (s.ov ? '*' : ''), col, false, s.ov ? 800 : 600, s.key);
+          lbl += text(m[0] + nr[0], m[1] + nr[1], lab(shownLen(s)) + (s.ov ? '*' : ''), col, false, s.ov ? 800 : 600, s.key);
         }
       } else {
         var nn = [-dy / L, dx / L];
         if (nn[1] > 0 || (Math.abs(nn[1]) < 1e-9 && nn[0] < 0)) nn = [-nn[0], -nn[1]];
-        lbl += text(m[0] + nn[0] * fs * 0.9, m[1] + nn[1] * fs * 0.9, lab(s.len) + (s.ov ? '*' : ''), col, false, s.ov ? 800 : 600, s.key);
+        lbl += text(m[0] + nn[0] * fs * 0.9, m[1] + nn[1] * fs * 0.9, lab(shownLen(s)) + (s.ov ? '*' : ''), col, false, s.ov ? 800 : 600, s.key);
       }
     });
 
@@ -1910,13 +1968,14 @@ body.quick .adv { display: none !important; }
     if (!g.ok) return '';
     var R = g.R2; if (!R) return '';
     var sums = { ridge: [0, 0], hip: [0, 0], valley: [0, 0] };
-    (R.lines || []).forEach(function (s) { if (sums[s.type]) { sums[s.type][0]++; sums[s.type][1] += s.len; } });
-    var raf = (R.rafters || []).map(function (r) { return r.len; }), rmax = raf.length ? Math.max.apply(null, raf) : 0;
+    (R.lines || []).forEach(function (s) { if (sums[s.type]) { sums[s.type][0]++; sums[s.type][1] += shownLen(s); } });
+    var raf = (R.rafters || []).map(function (r) { return shownLen(r); }), rmax = raf.length ? Math.max.apply(null, raf) : 0;
     function row(name, s) { return s[0] ? '<span>' + name + ' · ' + s[0] + ' шт</span><span class="v">' + fmt(s[1], 2) + ' м</span>' : ''; }
     return row('Конёк', sums.ridge) + row('Рёбра', sums.hip) + row('Ендовы', sums.valley) +
       (rmax ? '<span>Самое длинное стропило</span><span class="v">' + fmt(rmax, 2) + ' м</span>' : '') +
       '<span>Карниз по свесу</span><span class="v">' + fmt(perim(R.E), 2) + ' м</span>' +
-      '<span class="s">Размеры на плане в сантиметрах. Длины конька, рёбер, ендов и стропил — по скату, со свесом ' + fmt(R.o * 100, 0) + ' см. ' +
+      '<span class="s">Размеры на плане в сантиметрах. Длины конька, рёбер, ендов и стропил — по скату, ' +
+      (planLen === 'wall' ? '<b>от стены</b>, без свеса. Свес ' + fmt(R.o * 100, 0) + ' см материалы учитывают сами. ' : '<b>со свесом</b> ' + fmt(R.o * 100, 0) + ' см. ') +
       (R.mixed ? 'Уклоны скатов — по стенам (основной ' + fmt(g.deg, 1) + '°). Свесы на одной высоте.' : 'Все скаты с одинаковым уклоном ' + fmt(g.deg, 1) + '°.') + '</span>';
   }
 
@@ -1930,9 +1989,11 @@ body.quick .adv { display: none !important; }
     items.sort(function (a, b) { return ordr[a.k] - ordr[b.k]; });
     items.forEach(function (it) {
       cnt[it.k] = (cnt[it.k] || 0) + 1;
-      var v = ov[it.s.key] == null ? '' : ov[it.s.key];
+      var v = it.s.ov ? cmInt(planLen === 'wall' ? it.s.lenW : it.s.len) : '';
+      var calcShown = planLen === 'wall' ? it.s.calcW : it.s.calc;
+      var raw = v;
       html += '<div class="ovrow" data-row="' + esc(it.s.key) + '"><i class="lg ' + OV_CLS[it.k] + '"></i><label for="ov-' + i + '">' + OV_NAME[it.k] + ' ' + cnt[it.k] + '</label>' +
-        '<span class="calc">расчёт ' + cmInt(it.s.calc) + '</span><input class="inp' + (String(v).trim() ? ' changed' : '') + '" id="ov-' + i + '" data-ov="' + esc(it.s.key) + '" type="text" inputmode="decimal" autocomplete="off" placeholder="' + cmInt(it.s.calc) + '" value="' + esc(v) + '"></div>';
+        '<span class="calc">расчёт ' + cmInt(calcShown) + '</span><input class="inp' + (raw.trim() ? ' changed' : '') + '" id="ov-' + i + '" data-ov="' + esc(planLen === 'wall' ? it.s.keyW : it.s.key) + '" data-ov2="' + esc(planLen === 'wall' ? it.s.key : it.s.keyW) + '" type="text" inputmode="decimal" autocomplete="off" placeholder="' + cmInt(calcShown) + '" value="' + esc(v) + '"></div>';
       i++;
     });
     $('ovList').innerHTML = html;
@@ -2270,6 +2331,7 @@ body.quick .adv { display: none !important; }
     var act = btn.getAttribute('data-act'), id = btn.getAttribute('data-id');
 
     if (act === 'tab') { showTab(btn.getAttribute('data-tab')); return; }
+    if (act === 'planlen') { planLen = btn.getAttribute('data-val'); lsSet('krv.planlen.v1', planLen); applyPlanLen(); updateObject(); if (!$('ovBox').hidden) renderOv(geometry(P)); return; }
     if (act === 'mode') { mode = btn.getAttribute('data-val'); lsSet('krv.mode.v1', mode); applyMode(); return; }
     if (act === 'rot') { viewIdx = (viewIdx + 1) % VIEWS.length; $('roof3d').innerHTML = roofSVG(P, 'o'); return; }
     if (act === 'seg') {
@@ -2393,7 +2455,8 @@ body.quick .adv { display: none !important; }
     var ok2 = el.getAttribute('data-ov');
     if (ok2) {
       if (!P.lineOv) P.lineOv = {};
-      if (el.value.trim() === '') delete P.lineOv[ok2]; else P.lineOv[ok2] = el.value;
+      delete P.lineOv[el.getAttribute('data-ov2')]; // у линии одна правка: от стены или со свесом
+      if (el.value.trim() === '') delete P.lineOv[ok2]; else P.lineOv[ok2] = (planLen === 'wall' ? 'w:' : '') + el.value;
       el.classList.toggle('changed', el.value.trim() !== '');
       saveDraft(); updateObject(); return;
     }
@@ -2433,7 +2496,7 @@ body.quick .adv { display: none !important; }
 
   /* ---------- запуск ---------- */
   function init() {
-    applyMode();
+    applyMode(); applyPlanLen();
     $('appVer').textContent = 'версия ' + APP_VERSION.split(' ')[0];
     if (tab === 'help') tab = 'object';
     if (ARTIFACT) { $('shareBtns').hidden = true; }
