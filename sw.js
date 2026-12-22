@@ -1,5 +1,5 @@
 /* Service worker: приложение работает без интернета после первого открытия. */
-var CACHE = 'krovlya95-4a557d07';
+var CACHE = 'krovlya95-b6d7f1a2';
 var FONT_CACHE = 'krovlya95-fonts';
 var ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
@@ -29,8 +29,23 @@ self.addEventListener('fetch', function (e) {
   }
   if (url.origin !== self.location.origin) return;
 
+  // страница приложения: сначала сеть (всегда последняя версия), без сети или при медленной сети (>4 с) — из кэша
+  if (req.mode === 'navigate') {
+    e.respondWith(caches.open(CACHE).then(function (c) {
+      var net = fetch(req, { cache: 'no-store' }).then(function (res) {
+        if (res && res.ok) c.put('./index.html', res.clone());
+        return res;
+      });
+      var slow = new Promise(function (ok) { setTimeout(ok, 4000); }).then(function () {
+        return c.match('./index.html').then(function (hit) { return hit || net; });
+      });
+      return Promise.race([net.catch(function () { return c.match('./index.html'); }), slow]);
+    }));
+    return;
+  }
+
   // свои файлы: сразу из кэша, в фоне обновляем
-  var key = req.mode === 'navigate' ? './index.html' : req;
+  var key = req;
   e.respondWith(caches.open(CACHE).then(function (c) {
     return c.match(key, { ignoreSearch: true }).then(function (hit) {
       var net = fetch(req).then(function (res) {

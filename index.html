@@ -359,7 +359,7 @@ body.quick .adv { display: none !important; }
 <body>
 <header class="band">
   <div class="band-in">
-    <div class="brand" id="brandName">KROVLYA <b>GROZNY 95</b><small>Смета кровли</small></div>
+    <div class="brand" id="brandName">KROVLYA <b>GROZNY 95</b><small>Смета кровли · <span id="appVer"></span></small></div>
     <div class="num" id="bandNum"></div>
   </div>
 </header>
@@ -735,6 +735,8 @@ body.quick .adv { display: none !important; }
   }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
+  // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
+  var APP_VERSION = '1.5 от 22.12.2026';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyMode() {
@@ -1607,24 +1609,26 @@ body.quick .adv { display: none !important; }
       var dx = r.b[0] - r.a[0], dy = r.b[1] - r.a[1], L = Math.sqrt(dx * dx + dy * dy) || 1;
       var m = [r.a[0] + dx * 0.22, r.a[1] + dy * 0.22], nn = [-dy / L, dx / L];
       var off = Math.abs(dx) > Math.abs(dy) ? fs * 0.75 : fs * 1.2;
-      lbl += text(m[0] + nn[0] * off, m[1] + nn[1] * off, cmInt(r.len) + (r.ov ? '*' : ''), 'var(--l-raf)', false, r.ov ? 800 : 600, r.key);
+      lbl += text(m[0] + nn[0] * off, m[1] + nn[1] * off, 'стр. ' + cmInt(r.len) + (r.ov ? '*' : ''), 'var(--l-raf)', false, r.ov ? 800 : 600, r.key);
     });
     var order = { rake: 0, top: 0, valley: 1, hip: 2, ridge: 3 };
     (R.lines || []).slice().sort(function (a, b) { return order[a.type] - order[b.type]; }).forEach(function (s) {
       var col = s.type === 'valley' ? 'var(--l-valley)' : (s.type === 'rake' || s.type === 'top') ? 'var(--muted)' : 'var(--l-ridge)';
       out += line(s.a, s.b, col, s.type === 'ridge' ? 3.2 : 2.2);
       var dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1], L = Math.sqrt(dx * dx + dy * dy) || 1, m = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2];
+      var NAME = { ridge: 'конёк ', hip: 'ребро ', valley: 'ендова ', rake: 'фронт. ', top: '' };
+      var lab = function (v) { return (NAME[s.type] || '') + cmInt(v); };
       if (s.type === 'ridge') {
         // подпись конька — над линией, чтобы не закрыть стропила
-        if (L > fs * 6) lbl += text(s.a[0] + dx * 0.3, s.a[1] + dy * 0.3, cmInt(s.len) + (s.ov ? '*' : ''), col, false, s.ov ? 800 : 600, s.key);
+        if (L > fs * 6) lbl += text(s.a[0] + dx * 0.3, s.a[1] + dy * 0.3, lab(s.len) + (s.ov ? '*' : ''), col, false, s.ov ? 800 : 600, s.key);
         else {
           var nr = Math.abs(dx) > Math.abs(dy) ? [0, -fs * 1.1] : [fs * 1.8, 0];
-          lbl += text(m[0] + nr[0], m[1] + nr[1], cmInt(s.len) + (s.ov ? '*' : ''), col, false, s.ov ? 800 : 600, s.key);
+          lbl += text(m[0] + nr[0], m[1] + nr[1], lab(s.len) + (s.ov ? '*' : ''), col, false, s.ov ? 800 : 600, s.key);
         }
       } else {
         var nn = [-dy / L, dx / L];
         if (nn[1] > 0 || (Math.abs(nn[1]) < 1e-9 && nn[0] < 0)) nn = [-nn[0], -nn[1]];
-        lbl += text(m[0] + nn[0] * fs * 0.9, m[1] + nn[1] * fs * 0.9, cmInt(s.len) + (s.ov ? '*' : ''), col, false, s.ov ? 800 : 600, s.key);
+        lbl += text(m[0] + nn[0] * fs * 0.9, m[1] + nn[1] * fs * 0.9, lab(s.len) + (s.ov ? '*' : ''), col, false, s.ov ? 800 : 600, s.key);
       }
     });
 
@@ -1646,7 +1650,9 @@ body.quick .adv { display: none !important; }
     // свес: подпись на каждой стороне, как в тетради мастера
     if (o > 0) W.forEach(function (a, i) {
       var b = W[(i + 1) % n], nr = R.outW[i], horiz = Math.abs(b[1] - a[1]) < 1e-9;
-      var t = 0.82, q = [a[0] + (b[0] - a[0]) * t + nr[0] * (o + fs * 0.62), a[1] + (b[1] - a[1]) * t + nr[1] * (o + fs * 0.62)];
+      // сверху/снизу — у пунктира; по бокам — за размерной линией, чтобы не налезать на подписи рёбер
+      var t = horiz ? 0.82 : 0.5, dd = horiz ? o + fs * 0.62 : d1 + fs * 1.8;
+      var q = [a[0] + (b[0] - a[0]) * t + nr[0] * dd, a[1] + (b[1] - a[1]) * t + nr[1] * dd];
       dims += text(q[0], q[1], 'свес ' + cmInt(o), 'var(--muted)', !horiz, 600);
     });
     function sideHasFull(axis, val, span) {
@@ -2197,6 +2203,7 @@ body.quick .adv { display: none !important; }
   /* ---------- запуск ---------- */
   function init() {
     applyMode();
+    $('appVer').textContent = 'версия ' + APP_VERSION;
     if (ARTIFACT) { $('shareBtns').hidden = true; }
     else if (!navigator.share) { $('btnShare').hidden = true; $('shareBtns').style.gridTemplateColumns = '1fr'; }
     document.addEventListener('click', onClick);
