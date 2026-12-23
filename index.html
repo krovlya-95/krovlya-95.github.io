@@ -532,6 +532,7 @@ body.quick .adv { display: none !important; }
   <!-- ================= СМЕТА ================= -->
   <section class="view v-quote" id="v-quote" hidden>
     <div class="card" id="quote"></div>
+    <div class="card" id="cutCard" data-noprint hidden></div>
     <div class="card" data-noprint>
       <h2>Добавить строку</h2>
       <div class="extra-form">
@@ -698,6 +699,19 @@ body.quick .adv { display: none !important; }
           <li><b>Печать / PDF</b> — бланк для заказчика. Откроется окно печати: оттуда можно распечатать, сохранить PDF или отправить.</li>
           <li><b>Отправить</b> — в WhatsApp, Telegram и т.д. <b>Скопировать текст сметы</b> — вставить текстом в сообщение.</li>
         </ul>
+      </details>
+
+      <details><summary>Раскрой листов (вкладка «Смета»)</summary>
+        <p>Для металлочерепицы и профнастила приложение раскладывает листы по каждому скату — от карниза до конька — и даёт список для заказа: какая длина и сколько штук.</p>
+        <ul>
+          <li>Длина листа берётся по <b>самому длинному месту</b> полосы. У рёбер и ендов лист режется наискось, поэтому короткий край не считается — иначе в углах не хватит.</li>
+          <li>Запас: <b>5 см</b> на прямых листах, <b>10 см</b> на косых. У металлочерепицы длина ещё округляется под шаг волны.</li>
+          <li>На вальме первый лист кладётся по центру, раскрой получается одинаковый с двух сторон.</li>
+          <li><b>Полезная ширина</b>, <b>полная ширина</b> и <b>шаг волны</b> — впишите данные вашего листа, если они другие.</li>
+          <li><b>Покрытие в смете — по раскрою</b>: в смету пойдёт площадь листов из раскроя, а не «площадь скатов + запас %».</li>
+          <li><b>Скопировать список листов</b> — отправить поставщику или сверить с тем, что он насчитал.</li>
+        </ul>
+        <p class="tip">На вальмовых крышах раскрой почти всегда больше, чем «площадь + 10%»: обрезки на треугольниках большие. Обрезки с одной вальмы иногда идут на другую — это приложение не учитывает, так что список с небольшим запасом.</p>
       </details>
 
       <details><summary>Вкладка «Цены»</summary>
@@ -901,7 +915,7 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '1.8 от 23.12.2026';
+  var APP_VERSION = '1.9 от 23.12.2026';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyPlanLen() {
@@ -1493,6 +1507,7 @@ body.quick .adv { display: none !important; }
       drains: p.drainOn ? nDrain : 0, drainlen: p.drainOn ? nDrain * hDrain : 0, fixed: 1
     };
     var waste = 1 + Math.max(0, num(p.waste)) / 100;
+    var cutQ = p.byCut && g.ok && CUT_DEF[p.cover] ? sheetCut(p, g) : null;
     var groups = {}, order = [];
     function push(cat, line) { if (!groups[cat]) { groups[cat] = []; order.push(cat); } groups[cat].push(line); }
 
@@ -1501,6 +1516,7 @@ body.quick .adv { display: none !important; }
         catalog.forEach(function (it) {
           if (it.cat !== cat || !active(it, p)) return;
           var q = (b[it.base] || 0) * num(it.rate) * (it.waste ? waste : 1);
+          if (cutQ && it.id === p.cover) q = cutQ.areaFull; // покрытие по раскрою листов
           q = it.up ? Math.ceil(q - 1e-9) : r2(q);
           var manual = Object.prototype.hasOwnProperty.call(p.qty, it.id);
           if (q <= 0 && !manual) return;
@@ -1530,6 +1546,109 @@ body.quick .adv { display: none !important; }
     var sub = mat + work + extra, disc = Math.min(Math.max(num(p.discount), 0), 100);
     var discSum = sub * disc / 100;
     return { g: g, len: Ln, groups: groups, order: order, mat: mat, work: work, extra: extra, sub: sub, disc: disc, discSum: discSum, total: sub - discSum };
+  }
+
+
+  /* ---------- раскрой листов (металлочерепица, профнастил) ---------- */
+  // Лист кладётся от карниза к коньку. На каждый скат — полосы шириной «полезная ширина листа».
+  // Длина листа в полосе = самое длинное место ската в этой полосе (срез по ребру/ендове берётся по длинному краю),
+  // плюс запас: 5 см на прямых листах, 10 см на косых (у рёбер и ендов). Металлочерепица — с кратностью шагу волны.
+  var CUT_DEF = { metal: { wEff: 1.10, wFull: 1.19, step: 0.35, base: 0.15 }, prof: { wEff: 1.10, wFull: 1.15, step: 0, base: 0 } };
+  var cutCfg = lsGet('krv.cutcfg.v1', {});
+  function cutConf(cover) {
+    var d = CUT_DEF[cover], c = cutCfg[cover] || {};
+    return { wEff: num(c.wEff) > 0.3 ? num(c.wEff) : d.wEff, wFull: num(c.wFull) > 0.3 ? num(c.wFull) : d.wFull, step: c.step != null && c.step !== '' ? Math.max(0, num(c.step)) : d.step, base: d.base };
+  }
+  function sheetLen(need, cf) {
+    if (cf.step > 0) { var n = Math.max(1, Math.ceil((need - cf.base) / cf.step - 1e-9)); return r2(n * cf.step + cf.base); }
+    return Math.ceil(need * 20 - 1e-9) / 20;
+  }
+  function clipS(poly, s0, keepAbove) {
+    var out = [];
+    for (var i = 0; i < poly.length; i++) {
+      var a = poly[i], b = poly[(i + 1) % poly.length];
+      var ina = keepAbove ? a[0] >= s0 - 1e-9 : a[0] <= s0 + 1e-9, inb = keepAbove ? b[0] >= s0 - 1e-9 : b[0] <= s0 + 1e-9;
+      if (ina) out.push(a);
+      if (ina !== inb) { var k = (s0 - a[0]) / (b[0] - a[0]); out.push([s0, a[1] + (b[1] - a[1]) * k]); }
+    }
+    return out;
+  }
+  function sheetCut(p, g) {
+    if (!g || !g.ok || !CUT_DEF[p.cover]) return null;
+    var cf = cutConf(p.cover), M = buildModel(p, g), faces = [], all = {}, count = 0, areaFull = 0, maxL = 0;
+    M.roofs.forEach(function (f) {
+      var pts = f.pts, n = pts.length, ea, eb, best = -1;
+      if (f.edges) f.edges.forEach(function (tp, i) {
+        if (tp !== 'eave') return;
+        var a = pts[i], b = pts[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (L > best) { best = L; ea = a; eb = b; }
+      });
+      if (!ea) { ea = pts[0]; eb = pts[1]; }
+      var u = nrm([eb[0] - ea[0], eb[1] - ea[1], 0]);
+      var nn = nrm(cross(sub(pts[1], pts[0]), sub(pts[2], pts[0])));
+      var v = nrm(cross(nn, u)); if (v[2] < 0) v = [-v[0], -v[1], -v[2]];
+      var poly = pts.map(function (q) { var d = sub(q, ea); return [dot(d, u), dot(d, v)]; });
+      var sMin = Math.min.apply(null, poly.map(function (q) { return q[0]; })), sMax = Math.max.apply(null, poly.map(function (q) { return q[0]; }));
+      var sheets = [], diagN = 0, start = sMin;
+      if (n === 3) {
+        // вальма-треугольник: первый лист по центру, раскрой симметричный
+        var apex = poly.reduce(function (m, q) { return q[1] > m[1] ? q : m; }, poly[0]);
+        start = apex[0] - cf.wEff / 2; while (start > sMin + 1e-9) start -= cf.wEff;
+      }
+      for (var s0 = start; s0 < sMax - 0.02; s0 += cf.wEff) {
+        var sa = Math.max(s0, sMin), s1 = Math.min(s0 + cf.wEff, sMax), cp = clipS(clipS(poly, sa, true), s1, false);
+        if (cp.length < 3) continue;
+        var ts = cp.map(function (q) { return q[1]; }), tMin = Math.min.apply(null, ts), tMax = Math.max.apply(null, ts);
+        function edgeT(sx) { var e = cp.filter(function (q) { return Math.abs(q[0] - sx) < 1e-6; }).map(function (q) { return q[1]; }); return e.length ? [Math.min.apply(null, e), Math.max.apply(null, e)] : null; }
+        var L0 = edgeT(sa), L1 = edgeT(s1), diag = !L0 || !L1 || Math.abs(L0[1] - L1[1]) > 0.02 || Math.abs(L0[0] - L1[0]) > 0.02;
+        var len = sheetLen(tMax - tMin + (diag ? 0.10 : 0.05), cf);
+        if (diag) diagN++;
+        sheets.push(len); all[len.toFixed(2)] = (all[len.toFixed(2)] || 0) + 1; count++; areaFull += len * cf.wFull; maxL = Math.max(maxL, len);
+      }
+      if (sheets.length) faces.push({ eave: best > 0 ? best : Math.hypot(eb[0] - ea[0], eb[1] - ea[1]), sheets: sheets, diag: diagN, tri: n === 3 });
+    });
+    var groups = Object.keys(all).map(function (k) { return { len: num(k.replace('.', ',')), n: all[k] }; }).sort(function (a, b) { return b.len - a.len; });
+    return { faces: faces, groups: groups, count: count, areaFull: r2(areaFull), maxL: maxL, cf: cf };
+  }
+  function mLen(x) { return x.toFixed(2).replace('.', ','); }
+  function groupList(list) {
+    var m = {}; list.forEach(function (x) { m[x.toFixed(2)] = (m[x.toFixed(2)] || 0) + 1; });
+    return Object.keys(m).sort(function (a, b) { return b - a; }).map(function (k) { return mLen(+k) + ' м × ' + m[k]; }).join(', ');
+  }
+  function cutText(cut) {
+    var t = ['Раскрой листов: ' + COVER[P.cover], 'Полезная ширина ' + fmt(cut.cf.wEff, 2) + ' м, полная ' + fmt(cut.cf.wFull, 2) + ' м', ''];
+    cut.groups.forEach(function (gr) { t.push(mLen(gr.len) + ' м — ' + gr.n + ' шт'); });
+    t.push('', 'Всего ' + cut.count + ' листов, ' + fmt(cut.areaFull, 1) + ' м² (по полной ширине)');
+    return t.join('\n');
+  }
+  function renderCut(R) {
+    var box = $('cutCard'); if (!box) return;
+    var g = R.g;
+    if (!g.ok || !CUT_DEF[P.cover]) { box.hidden = true; return; }
+    var cut = sheetCut(P, g); if (!cut) { box.hidden = true; return; }
+    box.hidden = false;
+    var cf = cut.cf, rows = '';
+    cut.groups.forEach(function (gr) { rows += '<span>' + mLen(gr.len) + ' м</span><span class="v">' + gr.n + ' шт</span>'; });
+    var facesH = cut.faces.map(function (f, i) {
+      return '<p class="hint" style="margin:0 0 6px"><b>Скат ' + (i + 1) + (f.tri ? ' (вальма)' : '') + '</b> · карниз ' + fmt(f.eave, 2) + ' м · ' + f.sheets.length + ' лист.: ' + groupList(f.sheets) + (f.diag ? ' · косых ' + f.diag : '') + '</p>';
+    }).join('');
+    var areaWaste = r2(g.area * (1 + Math.max(0, num(P.waste)) / 100));
+    box.innerHTML = '<h2>Раскрой листов</h2>' +
+      '<p class="hint" style="margin:0 0 10px">Листы от карниза до конька, по скатам. Длина — по самому длинному месту полосы. Запас: 5 см на прямых листах, 10 см на косых (у рёбер и ендов)' + (cf.step > 0 ? ', длина кратна шагу волны ' + fmt(cf.step * 100, 0) + ' см' : '') + '.</p>' +
+      '<div class="grid2" style="margin-bottom:10px">' +
+      '<label class="field"><span>Полезная ширина, м</span><input class="inp" data-cut="wEff" type="text" inputmode="decimal" autocomplete="off" value="' + fmt(cf.wEff, 2) + '"></label>' +
+      '<label class="field"><span>Полная ширина, м</span><input class="inp" data-cut="wFull" type="text" inputmode="decimal" autocomplete="off" value="' + fmt(cf.wFull, 2) + '"></label>' +
+      (P.cover === 'metal' ? '<label class="field"><span>Шаг волны, м</span><input class="inp" data-cut="step" type="text" inputmode="decimal" autocomplete="off" value="' + fmt(cf.step, 2) + '"></label>' : '') +
+      '</div>' +
+      '<div class="pl-sum">' + rows +
+      '<span><b>Всего листов</b></span><span class="v"><b>' + cut.count + ' шт</b></span>' +
+      '<span>Площадь листов (полная ширина)</span><span class="v">' + fmt(cut.areaFull, 1) + ' м²</span>' +
+      '<span>Для сравнения: скаты + запас ' + fmt(num(P.waste) || 0, 0) + '%</span><span class="v">' + fmt(areaWaste, 1) + ' м²</span></div>' +
+      (cut.maxL > 8 ? '<p class="warn">Есть листы длиннее 8 м — уточните у поставщика, возможно, нужен стык с нахлёстом.</p>' : '') +
+      '<div style="margin-top:12px">' + facesH + '</div>' +
+      '<div class="tgl" style="margin-top:8px"><label for="f-byCut">Покрытие в смете — по раскрою<small>Вместо «площадь скатов + запас %»</small></label><span class="sw"><input type="checkbox" id="f-byCut" data-f="byCut"' + (P.byCut ? ' checked' : '') + '><i></i></span></div>' +
+      '<button type="button" class="btn full" data-act="cut-copy" style="margin-top:10px">Скопировать список листов</button>';
+    box._text = cutText(cut);
   }
 
   /* ---------- 3D-схема (SVG, ортогональная проекция) ---------- */
@@ -2165,6 +2284,7 @@ body.quick .adv { display: none !important; }
       (g.ok && P.roofType !== 'complex' ? '<div class="plan2d plan-q">' + planSVG(P) + '</div>' : '');
 
     if (!g.ok) {
+      renderCut(R);
       $('quote').innerHTML = head + '<div class="empty"><strong>Нет данных для расчёта</strong>' + esc(g.warn) + ' Откройте вкладку «Объект».</div>';
       return R;
     }
@@ -2183,6 +2303,7 @@ body.quick .adv { display: none !important; }
       '<p class="hint" data-noprint>Количество можно исправить прямо в таблице. Жёлтая рамка = изменено вручную; очистите поле, чтобы вернуть расчёт.</p>' +
       '<div class="sign" hidden><div>Исполнитель</div><div>Заказчик</div></div>';
 
+    renderCut(R);
     $('quote').innerHTML = head + '<div style="overflow-x:auto;margin-top:10px"><table class="lines"><thead><tr><th>Наименование</th><th class="c-q">Кол-во</th><th class="c-s">Сумма</th><th class="c-x"></th></tr></thead><tbody>' + rows + '</tbody></table></div><div style="margin-top:12px">' + sums + '</div>';
     return R;
   }
@@ -2331,6 +2452,11 @@ body.quick .adv { display: none !important; }
     var act = btn.getAttribute('data-act'), id = btn.getAttribute('data-id');
 
     if (act === 'tab') { showTab(btn.getAttribute('data-tab')); return; }
+    if (act === 'cut-copy') {
+      var txt = $('cutCard')._text || '';
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function () { toast('Список листов скопирован'); }, function () { toast('Не удалось скопировать'); });
+      return;
+    }
     if (act === 'planlen') { planLen = btn.getAttribute('data-val'); lsSet('krv.planlen.v1', planLen); applyPlanLen(); updateObject(); if (!$('ovBox').hidden) renderOv(geometry(P)); return; }
     if (act === 'mode') { mode = btn.getAttribute('data-val'); lsSet('krv.mode.v1', mode); applyMode(); return; }
     if (act === 'rot') { viewIdx = (viewIdx + 1) % VIEWS.length; $('roof3d').innerHTML = roofSVG(P, 'o'); return; }
@@ -2448,7 +2574,14 @@ body.quick .adv { display: none !important; }
       }
       saveDraft();
       if (f === 'discount') refreshQuoteNumbers(); else updateObject();
+      if (f === 'byCut') renderQuote();
       return;
+    }
+    var ck = el.getAttribute('data-cut');
+    if (ck) {
+      if (!cutCfg[P.cover]) cutCfg[P.cover] = {};
+      cutCfg[P.cover][ck] = el.value; lsSet('krv.cutcfg.v1', cutCfg);
+      refreshQuoteNumbers(); return; // карточка перерисуется при выходе из поля
     }
     var lk = el.getAttribute('data-len');
     if (lk) { P.len[lk] = el.value; saveDraft(); updateObject(); return; }
@@ -2491,6 +2624,7 @@ body.quick .adv { display: none !important; }
   function onBlur(e) {
     // при выходе из поля количества перерисовываем, чтобы показать расчётное значение
     var el = e.target, q = el.getAttribute && el.getAttribute('data-q');
+    if (el.getAttribute && el.getAttribute('data-cut')) { renderQuote(); return; }
     if (q && el.value.trim() === '' && !Object.prototype.hasOwnProperty.call(P.qty, q)) renderQuote();
   }
 
