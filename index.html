@@ -358,6 +358,9 @@ body.quick .adv { display: none !important; }
 .layp .hint { margin: 0 0 6px; }
 @media print {
   .print-cut .v-quote > :not(#cutCard) { display: none !important; }
+  .print-frame .v-quote > :not(#frameCard) { display: none !important; }
+  .print-frame #frameCard { display: block !important; }
+  .print-frame #frameCard .btn, .print-frame #frameCard .grid2 { display: none !important; }
   .print-cut #cutCard { display: block !important; }
   .print-cut #cutCard .btn, .print-cut #cutCard .tgl, .print-cut #cutCard .grid2 { display: none !important; }
   .print-cut .layp { break-before: page; page-break-before: always; }
@@ -546,6 +549,7 @@ body.quick .adv { display: none !important; }
     </div>
     <div class="card" id="quote"></div>
     <div class="card" id="cutCard" data-noprint hidden></div>
+    <div class="card" id="frameCard" data-noprint hidden></div>
     <div class="card" data-noprint>
       <h2>Добавить строку</h2>
       <div class="extra-form">
@@ -721,6 +725,7 @@ body.quick .adv { display: none !important; }
           <li>Прямые листы — точно по длине ската, косые (у рёбер и ендов) — запас на подрезку (по умолчанию <b>10 см</b>, можно 0), снизу у карниза или сверху — как удобнее мастеру. Длина округляется вверх до 5 см. Если поставщик режет только по волне, впишите <b>шаг волны</b> (например 0,35). Короче 0,5 м листы не считаются.</li>
           <li>Чертёж — вид снаружи, лицом к скату. Листы нумеруются слева направо, снизу вверх.</li>
           <li>Если скат длиннее <b>макс. длины листа</b>, листы идут рядами с нахлёстом.</li>
+          <li><b>Стропильная система — отдельно</b> (внизу сметы): заказ пиломатериала для другого поставщика — объёмы, штуки по длине доски, самое длинное стропило. Своя печать и «Скопировать заказ».</li>
           <li><b>⟳ Обновить</b> (вверху сметы) — пересчитать всё заново. <b>Стереть всё</b> — убрать все ручные правки сметы: количества, удалённые и добавленные строки, скидку, резы листов. Размеры дома, заказчик и цены остаются. Нажать два раза.</li>
           <li>Нажмите на лист на чертеже раскладки — можно задать ему свою макс. длину (например 4,5 м): нижний лист будет такой, остаток пойдёт выше. Кнопка «на весь скат» режет так все длинные листы ската.</li>
           <li>На вальме раскладка идёт от середины, одинаково в обе стороны.</li>
@@ -934,7 +939,7 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '2.8 от 27.12.2026';
+  var APP_VERSION = '2.9 от 27.12.2026';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyPlanLen() {
@@ -1834,6 +1839,44 @@ body.quick .adv { display: none !important; }
     box._text = cutText(cut);
   }
 
+  /* ---------- стропильная система — отдельный заказ (другой поставщик) ---------- */
+  var boardLen = lsGet('krv.boardlen.v1', '6');
+  function frameData(R) {
+    var L = num(boardLen) >= 1 ? num(boardLen) : 6, lines = (R.groups['Стропильная система'] || []).filter(function (ln) { return !ln.off && ln.qty > 0; });
+    var raf = R.g.R2 && R.g.R2.rafters ? R.g.R2.rafters.map(function (r) { return r.len || 0; }) : [], rmax = raf.length ? Math.max.apply(null, raf) : 0;
+    var rows = lines.map(function (ln) {
+      var m = ln.unit === 'м³' && /(\d+)\s*[×x]\s*(\d+)/.exec(ln.name), pcs = 0;
+      if (m) pcs = Math.ceil(ln.qty / (num(m[1]) / 1000 * num(m[2]) / 1000 * L) - 1e-9);
+      return { name: ln.name, qty: ln.qty, unit: ln.unit, price: ln.price, sum: ln.sum, pcs: pcs };
+    });
+    return { rows: rows, total: rows.reduce(function (a, r) { return a + r.sum; }, 0), L: L, rmax: rmax };
+  }
+  function frameText(R) {
+    var d = frameData(R), t = ['Стропильная система — заказ пиломатериала', 'Смета № ' + P.num + ' от ' + P.date + (P.address ? ', ' + P.address : '')];
+    if (d.rmax) t.push('Самое длинное стропило (со свесом): ' + fmt(d.rmax, 2) + ' м');
+    t.push('');
+    d.rows.forEach(function (r) { t.push('• ' + r.name + ': ' + fmt(r.qty, 2) + ' ' + r.unit + (r.pcs ? ' ≈ ' + r.pcs + ' шт по ' + fmt(d.L, 1) + ' м' : '')); });
+    t.push('', 'Итого по стропильной системе: ' + rub(d.total));
+    return t.join('\n');
+  }
+  function renderFrame(R) {
+    var box = $('frameCard'); if (!box) return;
+    if (!R.g.ok) { box.hidden = true; return; }
+    var d = frameData(R);
+    if (!d.rows.length) { box.hidden = true; return; }
+    box.hidden = false;
+    var rows = d.rows.map(function (r) {
+      return '<span>' + esc(r.name) + '</span><span class="v">' + fmt(r.qty, 2) + ' ' + esc(r.unit) + (r.pcs ? '<br><small>≈ ' + r.pcs + ' шт по ' + fmt(d.L, 1) + ' м</small>' : '') + '</span>';
+    }).join('');
+    box.innerHTML = '<h2>Стропильная система — отдельно</h2>' +
+      '<p class="hint" style="margin:0 0 10px">Заказ пиломатериала для своего поставщика. Те же количества, что в смете; штуки — по длине доски.' + (d.rmax ? ' Самое длинное стропило со свесом — <b>' + fmt(d.rmax, 2) + ' м</b>' + (d.rmax > d.L ? ' — <b style="color:#c0392b">длиннее доски, нужна доска длиннее или сращивание</b>' : '') + '.' : '') + '</p>' +
+      '<div class="print-only" style="margin:0 0 8px">Смета № ' + esc(P.num) + ' от ' + esc(P.date) + (P.address ? ', ' + esc(P.address) : '') + '</div>' +
+      '<div class="grid2" style="margin-bottom:10px"><label class="field"><span>Длина доски, м</span><input class="inp" id="f-boardlen" data-board="1" type="text" inputmode="decimal" autocomplete="off" value="' + esc(boardLen) + '"></label></div>' +
+      '<div class="pl-sum">' + rows + '<span><b>Итого по стропильной системе</b></span><span class="v"><b>' + rub(d.total) + '</b></span></div>' +
+      '<div class="row-btns" style="margin-top:10px"><button type="button" class="btn" data-act="frame-copy">Скопировать заказ</button><button type="button" class="btn primary" data-act="frame-print">Печать заказа</button></div>';
+    box._text = frameText(R);
+  }
+
   /* ---------- 3D-схема (SVG, ортогональная проекция) ---------- */
   var WALL_H = 3;
   var COVER_STYLE = {
@@ -2467,7 +2510,7 @@ body.quick .adv { display: none !important; }
       (g.ok && P.roofType !== 'complex' ? '<div class="plan2d plan-q">' + planSVG(P) + '</div>' : '');
 
     if (!g.ok) {
-      renderCut(R);
+      renderCut(R); renderFrame(R);
       $('quote').innerHTML = head + '<div class="empty"><strong>Нет данных для расчёта</strong>' + esc(g.warn) + ' Откройте вкладку «Объект».</div>';
       return R;
     }
@@ -2486,7 +2529,7 @@ body.quick .adv { display: none !important; }
       '<p class="hint" data-noprint>Количество можно исправить прямо в таблице. Жёлтая рамка = изменено вручную; очистите поле, чтобы вернуть расчёт.</p>' +
       '<div class="sign" hidden><div>Исполнитель</div><div>Заказчик</div></div>';
 
-    renderCut(R);
+    renderCut(R); renderFrame(R);
     $('quote').innerHTML = head + '<div style="overflow-x:auto;margin-top:10px"><table class="lines"><thead><tr><th>Наименование</th><th class="c-q">Кол-во</th><th class="c-s">Сумма</th><th class="c-x"></th></tr></thead><tbody>' + rows + '</tbody></table></div><div style="margin-top:12px">' + sums + '</div>';
     return R;
   }
@@ -2634,6 +2677,7 @@ body.quick .adv { display: none !important; }
     if (!btn) return;
     var act = btn.getAttribute('data-act'), id = btn.getAttribute('data-id');
     if (act !== 'cut-print') document.body.classList.remove('print-cut');
+    if (act !== 'frame-print') document.body.classList.remove('print-frame');
 
     if (act === 'tab') { showTab(btn.getAttribute('data-tab')); return; }
     if (act === 'q-refresh') {
@@ -2667,6 +2711,17 @@ body.quick .adv { display: none !important; }
       document.body.classList.add('print-cut');
       // класс снимается при следующем нажатии: на iPhone afterprint может прийти раньше самой печати
       try { window.print(); } catch (err) { toast('Печать недоступна, откройте в Safari'); }
+      return;
+    }
+    if (act === 'frame-print') {
+      document.body.classList.add('print-frame');
+      try { window.print(); } catch (err) { toast('Печать недоступна, откройте в Safari'); }
+      return;
+    }
+    if (act === 'frame-copy') {
+      var ftx = frameText(compute(P));
+      if (navigator.share) navigator.share({ title: 'Стропильная система', text: ftx }).catch(function () { });
+      else copyText(ftx, 'Заказ скопирован');
       return;
     }
     if (act === 'cut-copy') {
@@ -2794,6 +2849,7 @@ body.quick .adv { display: none !important; }
       if (f === 'byCut') renderQuote();
       return;
     }
+    if (el.getAttribute('data-board')) { boardLen = el.value; lsSet('krv.boardlen.v1', boardLen); return; }
     var sm = el.getAttribute('data-smax');
     if (sm) {
       var sp = sm.split('|'); if (!P.sheetMax) P.sheetMax = {}; if (!P.sheetMax[sp[0]]) P.sheetMax[sp[0]] = {};
@@ -2848,7 +2904,7 @@ body.quick .adv { display: none !important; }
   function onBlur(e) {
     // при выходе из поля количества перерисовываем, чтобы показать расчётное значение
     var el = e.target, q = el.getAttribute && el.getAttribute('data-q');
-    if (el.getAttribute && el.getAttribute('data-cut')) { renderQuote(); return; }
+    if (el.getAttribute && (el.getAttribute('data-cut') || el.getAttribute('data-board'))) { renderQuote(); return; }
     // с задержкой: нажатие на кнопку под полем успевает сработать до перерисовки
     if (el.getAttribute && el.getAttribute('data-smax')) { setTimeout(function () { if (document.activeElement !== $('smax-in')) renderQuote(); }, 250); return; }
     if (q && el.value.trim() === '' && !Object.prototype.hasOwnProperty.call(P.qty, q)) renderQuote();
