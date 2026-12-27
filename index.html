@@ -555,7 +555,7 @@ body.quick .adv { display: none !important; }
     <div class="stack" data-noprint>
       <button type="button" class="btn primary full" data-act="save">Сохранить в архив</button>
       <div class="row-btns" id="shareBtns">
-        <button type="button" class="btn dark" data-act="print" id="btnPrint">Печать / PDF</button>
+        <button type="button" class="btn dark" data-act="print" id="btnPrint">Печать сметы</button>
         <button type="button" class="btn dark" data-act="share" id="btnShare">Отправить</button>
       </div>
       <button type="button" class="btn full" data-act="copy">Скопировать текст сметы</button>
@@ -613,7 +613,7 @@ body.quick .adv { display: none !important; }
           <li>Впишите высоту конька над стенами и свес.</li>
           <li>Впишите длину и ширину дома по стенам.</li>
           <li>Внизу сразу видно <b>Итого</b>. Нажмите <b>Смета →</b>, чтобы посмотреть все строки.</li>
-          <li>На вкладке <b>Смета</b> нажмите <b>Сохранить в архив</b>, потом <b>Печать / PDF</b> или <b>Отправить</b>.</li>
+          <li>На вкладке <b>Смета</b> нажмите <b>Сохранить в архив</b>, потом <b>Печать сметы</b> или <b>Отправить</b>.</li>
         </ol>
         <p class="tip">Числа можно писать через запятую или точку: 6,85 и 6.85 — одно и то же. Длины стен на плане можно вводить в сантиметрах: 1805 = 18,05 м.</p>
       </details>
@@ -705,7 +705,7 @@ body.quick .adv { display: none !important; }
           <li><b>Добавить строку</b> — любая работа или материал: название, кол-во, единица, цена.</li>
           <li><b>Скидка, %</b> — на всю смету.</li>
           <li><b>Сохранить в архив</b> — чтобы смета не потерялась.</li>
-          <li><b>Печать / PDF</b> — бланк для заказчика. Откроется окно печати: оттуда можно распечатать, сохранить PDF или отправить.</li>
+          <li><b>Печать сметы</b> — бланк для заказчика. Откроется окно печати: оттуда можно распечатать, сохранить PDF или отправить.</li>
           <li><b>Отправить</b> — в WhatsApp, Telegram и т.д. <b>Скопировать текст сметы</b> — вставить текстом в сообщение.</li>
         </ul>
       </details>
@@ -721,7 +721,7 @@ body.quick .adv { display: none !important; }
           <li><b>Полезная ширина</b>, <b>полная ширина</b> и <b>шаг волны</b> — впишите данные вашего листа, если они другие.</li>
           <li><b>Покрытие в смете — по раскрою</b>: в смету пойдёт площадь листов из раскроя, а не «площадь скатов + запас %».</li>
           <li><b>Скопировать список листов</b> — отправить поставщику или сверить с тем, что он насчитал.</li>
-          <li><b>Печать раскладки / PDF</b> — каждый скат на своей странице, чтобы взять на крышу.</li>
+          <li><b>Печать раскладки</b> — каждый скат на своей странице, чтобы взять на крышу.</li>
         </ul>
         <p class="tip">На вальмовых крышах раскрой почти всегда больше, чем «площадь + 10%»: обрезки на треугольниках большие. Обрезки с одной вальмы иногда идут на другую — это приложение не учитывает, так что список с небольшим запасом.</p>
       </details>
@@ -928,7 +928,7 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '2.0 от 27.12.2026';
+  var APP_VERSION = '2.1 от 27.12.2026';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyPlanLen() {
@@ -1775,7 +1775,7 @@ body.quick .adv { display: none !important; }
       slopesKey(cut.faces) + facesH +
       '<div class="tgl" style="margin-top:8px"><label for="f-byCut">Покрытие в смете — по раскрою<small>Вместо «площадь скатов + запас %»</small></label><span class="sw"><input type="checkbox" id="f-byCut" data-f="byCut"' + (P.byCut ? ' checked' : '') + '><i></i></span></div>' +
       '<button type="button" class="btn full" data-act="cut-copy" style="margin-top:10px">Скопировать список листов</button>' +
-      '<button type="button" class="btn primary full" data-act="cut-print" style="margin-top:10px">Печать раскладки / PDF</button>';
+      '<button type="button" class="btn primary full" data-act="cut-print" style="margin-top:10px">Печать раскладки</button>';
     box._text = cutText(cut);
   }
 
