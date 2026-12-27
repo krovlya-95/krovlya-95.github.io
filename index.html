@@ -365,7 +365,7 @@ body.quick .adv { display: none !important; }
   @page { size: A4; margin: 12mm; }
   :root { --bg: #fff; --surface: #fff; --fg: #000; --muted: #444; --line: #bbb; --band: #fff; --band-fg: #000; }
   body { background: #fff; color: #000; font-size: 12px; }
-  body::before, .tabs, .totalbar, .toast, [data-noprint], .view:not(.v-quote) { display: none !important; }
+  body::before, .helpbtn, .tabs, .totalbar, .toast, [data-noprint], .view:not(.v-quote) { display: none !important; }
   .wrap { padding: 0 !important; max-width: none; }
   .band { padding: 0 0 8px; border-bottom: 2px solid #000; }
   .brand b { color: #000; }
@@ -905,7 +905,8 @@ body.quick .adv { display: none !important; }
       manualLen: false, len: { ridge: '', hip: '', valley: '', eaves: '', gable: '', abut: '' },
       insulOn: false, insulThick: '', drainOn: false, drains: '', drainH: '',
       soffitOn: false, laborOn: true, waste: '10', discount: '',
-      qty: {}, off: {}, extras: [], lineOv: {}, hipAngle: '', wallSlopes: false, ridgeLen: ''
+      qty: {}, off: {}, extras: [], lineOv: {}, hipAngle: '', wallSlopes: false, ridgeLen: '',
+      byCut: true // покрытие считаем по раскладке: «площадь + 10%» на вальмах занижает
     };
   }
 
@@ -1643,7 +1644,7 @@ body.quick .adv { display: none !important; }
     return pts;
   }
   function sheetCut(p, g) {
-    if (!g || !g.ok || !CUT_DEF[p.cover]) return null;
+    if (!g || !g.ok || !CUT_DEF[p.cover] || p.roofType === 'complex') return null; // «сложная»: части стоят условно, раскладка была бы неверной
     var cf = cutConf(p.cover), M = buildModel(p, g), faces = [], all = {}, count = 0, areaFull = 0, maxL = 0;
     // куски одной плоскости, соединённые швом, — это один скат: лист идёт через них целиком
     var slopes = [], byFace = {};
@@ -1883,11 +1884,11 @@ body.quick .adv { display: none !important; }
     var M = buildModel(p, g);
     if (!M.roofs.length) return '<div class="r3d-empty">Введите размеры частей дома</div>';
 
-    var th = VIEWS[viewIdx] * Math.PI / 180, ph = 26 * Math.PI / 180;
+    var th = (VIEWS[viewIdx] + (p.roofType === 'plan' ? 0 : 180)) * Math.PI / 180, ph = 26 * Math.PI / 180;
     var ct = Math.cos(th), st = Math.sin(th), cp = Math.cos(ph), sp = Math.sin(ph);
-    var cam = [-cp * st, -cp * ct, sp];
-    var light = nrm([cam[0] * 0.55 - ct * 0.55, cam[1] * 0.55 + st * 0.55, 0.75]);
-    function proj(q) { var X = q[0] * ct - q[1] * st, Y = q[0] * st + q[1] * ct; return [X, -(q[2] * cp + Y * sp), Y * cp - q[2] * sp]; }
+    var cam = [-cp * st, cp * ct, sp]; // y на плане идёт вниз — 3D повёрнута так же, не зеркально
+    var light = nrm([cam[0] * 0.55 - ct * 0.55, cam[1] * 0.55 - st * 0.55, 0.75]);
+    function proj(q) { var X = q[0] * ct + q[1] * st, Y = q[0] * st - q[1] * ct; return [X, -(q[2] * cp + Y * sp), Y * cp - q[2] * sp]; }
     var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
     function P2(q) { var r = proj(q); if (r[0] < minX) minX = r[0]; if (r[0] > maxX) maxX = r[0]; if (r[1] < minY) minY = r[1]; if (r[1] > maxY) maxY = r[1]; return r; }
     function pts2(arr) { return arr.map(function (q) { var r = P2(q); return r[0].toFixed(3) + ',' + r[1].toFixed(3); }).join(' '); }
@@ -2577,13 +2578,13 @@ body.quick .adv { display: none !important; }
     var btn = e.target.closest ? e.target.closest('[data-act]') : null;
     if (!btn) return;
     var act = btn.getAttribute('data-act'), id = btn.getAttribute('data-id');
+    if (act !== 'cut-print') document.body.classList.remove('print-cut');
 
     if (act === 'tab') { showTab(btn.getAttribute('data-tab')); return; }
     if (act === 'cut-print') {
       document.body.classList.add('print-cut');
-      var off = function () { document.body.classList.remove('print-cut'); window.removeEventListener('afterprint', off); };
-      window.addEventListener('afterprint', off);
-      try { window.print(); } catch (err) { off(); toast('Печать недоступна, откройте в Safari'); }
+      // класс снимается при следующем нажатии: на iPhone afterprint может прийти раньше самой печати
+      try { window.print(); } catch (err) { toast('Печать недоступна, откройте в Safari'); }
       return;
     }
     if (act === 'cut-copy') {
