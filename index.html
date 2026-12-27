@@ -540,6 +540,10 @@ body.quick .adv { display: none !important; }
 
   <!-- ================= СМЕТА ================= -->
   <section class="view v-quote" id="v-quote" hidden>
+    <div class="row-btns" data-noprint style="margin-bottom:12px">
+      <button type="button" class="btn" data-act="q-refresh">⟳ Обновить</button>
+      <button type="button" class="btn" data-act="q-clear">Стереть всё</button>
+    </div>
     <div class="card" id="quote"></div>
     <div class="card" id="cutCard" data-noprint hidden></div>
     <div class="card" data-noprint>
@@ -717,6 +721,7 @@ body.quick .adv { display: none !important; }
           <li>Прямые листы — точно по длине ската, косые (у рёбер и ендов) — запас на подрезку (по умолчанию <b>10 см</b>, можно 0), снизу у карниза или сверху — как удобнее мастеру. Длина округляется вверх до 5 см. Если поставщик режет только по волне, впишите <b>шаг волны</b> (например 0,35). Короче 0,5 м листы не считаются.</li>
           <li>Чертёж — вид снаружи, лицом к скату. Листы нумеруются слева направо, снизу вверх.</li>
           <li>Если скат длиннее <b>макс. длины листа</b>, листы идут рядами с нахлёстом.</li>
+          <li><b>⟳ Обновить</b> (вверху сметы) — пересчитать всё заново. <b>Стереть всё</b> — убрать все ручные правки сметы: количества, удалённые и добавленные строки, скидку, резы листов. Размеры дома, заказчик и цены остаются. Нажать два раза.</li>
           <li>Нажмите на лист на чертеже раскладки — можно задать ему свою макс. длину (например 4,5 м): нижний лист будет такой, остаток пойдёт выше. Кнопка «на весь скат» режет так все длинные листы ската.</li>
           <li>На вальме раскладка идёт от середины, одинаково в обе стороны.</li>
           <li><b>Полезная ширина</b>, <b>полная ширина</b> и <b>шаг волны</b> — впишите данные вашего листа, если они другие.</li>
@@ -929,7 +934,7 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '2.7 от 27.12.2026';
+  var APP_VERSION = '2.8 от 27.12.2026';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyPlanLen() {
@@ -2631,6 +2636,16 @@ body.quick .adv { display: none !important; }
     if (act !== 'cut-print') document.body.classList.remove('print-cut');
 
     if (act === 'tab') { showTab(btn.getAttribute('data-tab')); return; }
+    if (act === 'q-refresh') {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      selSheet = null; saveDraft(); renderQuote(); toast('Смета пересчитана'); return;
+    }
+    if (act === 'q-clear') {
+      // стираются только ручные правки сметы; размеры дома, заказчик и цены остаются
+      if (!armed(btn, 'Стереть правки? Ещё раз')) return;
+      P.qty = {}; P.off = {}; P.extras = []; P.sheetMax = {}; P.discount = ''; selSheet = null;
+      saveDraft(); renderQuote(); toast('Ручные правки сметы стёрты'); return;
+    }
     if (act === 'sheet' || act === 'sheet-ok' || act === 'sheet-reset' || act === 'sheet-all' || act === 'sheet-allreset') {
       var si = +btn.getAttribute('data-i'), smv = $('smax-in');
       if (!P.sheetMax) P.sheetMax = {};
