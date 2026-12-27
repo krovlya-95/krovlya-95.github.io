@@ -714,7 +714,7 @@ body.quick .adv { display: none !important; }
         <p>Для металлочерепицы и профнастила приложение рисует каждый скат с листами: номер, длина и место каждого листа. Сверху — схема крыши с номерами скатов и список для заказа.</p>
         <ul>
           <li>Длина листа берётся по <b>самому длинному месту</b> полосы. У рёбер и ендов лист режется наискось, поэтому короткий край не считается — иначе в углах не хватит.</li>
-          <li>Прямые листы — точно по длине ската, косые (у рёбер и ендов) — <b>+10 см</b> на подрезку. Длина округляется вверх до 5 см. Если поставщик режет только по волне, впишите <b>шаг волны</b> (например 0,35). Короче 0,5 м листы не считаются.</li>
+          <li>Прямые листы — точно по длине ската, косые (у рёбер и ендов) — запас на подрезку (по умолчанию <b>10 см</b>, можно 0), снизу у карниза или сверху — как удобнее мастеру. Длина округляется вверх до 5 см. Если поставщик режет только по волне, впишите <b>шаг волны</b> (например 0,35). Короче 0,5 м листы не считаются.</li>
           <li>Чертёж — вид снаружи, лицом к скату. Листы нумеруются слева направо, снизу вверх.</li>
           <li>Если скат длиннее <b>макс. длины листа</b>, листы идут рядами с нахлёстом.</li>
           <li>Нажмите на лист на чертеже раскладки — можно задать ему свою макс. длину (например 4,5 м): нижний лист будет такой, остаток пойдёт выше. Кнопка «на весь скат» режет так все длинные листы ската.</li>
@@ -929,7 +929,7 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '2.3 от 27.12.2026';
+  var APP_VERSION = '2.4 от 27.12.2026';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyPlanLen() {
@@ -1572,7 +1572,8 @@ body.quick .adv { display: none !important; }
   var cutCfg = lsGet('krv.cutcfg.v1', {});
   function cutConf(cover) {
     var d = CUT_DEF[cover], c = cutCfg[cover] || {};
-    return { wEff: num(c.wEff) > 0.3 ? num(c.wEff) : d.wEff, wFull: num(c.wFull) > 0.3 ? num(c.wFull) : d.wFull, step: c.step != null && c.step !== '' ? Math.max(0, num(c.step)) : d.step, base: d.base, max: num(c.max) >= 1 ? num(c.max) : d.max, wave: d.wave, lap: d.lap };
+    return { wEff: num(c.wEff) > 0.3 ? num(c.wEff) : d.wEff, wFull: num(c.wFull) > 0.3 ? num(c.wFull) : d.wFull, step: c.step != null && c.step !== '' ? Math.max(0, num(c.step)) : d.step, base: d.base, max: num(c.max) >= 1 ? num(c.max) : d.max, wave: d.wave, lap: d.lap,
+      trim: c.trim != null && c.trim !== '' ? Math.min(Math.max(num(c.trim), 0), 50) / 100 : 0.10, pos: c.pos === 'top' ? 'top' : 'bottom' };
   }
   function sheetLen(need, cf) {
     need = Math.max(need, 0.5); // короче 0,5 м листы не заказываем
@@ -1619,8 +1620,8 @@ body.quick .adv { display: none !important; }
       var edge = function (sx) { var e = cp.filter(function (q) { return Math.abs(q[0] - sx) < 1e-6; }).map(function (q) { return q[1]; }); return e.length ? [Math.min.apply(null, e), Math.max.apply(null, e)] : null; };
       var L0 = edge(sa), L1 = edge(s1), diag = !L0 || !L1 || Math.abs(L0[1] - L1[1]) > 0.02 || Math.abs(L0[0] - L1[0]) > 0.02;
       if (diag) diagN++;
-      var top = t1 + (diag ? 0.10 : 0);
-      need = Math.max(need, sheetLen(top - t0, cf)); cols.push([s0, t0, top, diag]);
+      var mg = diag ? cf.trim : 0, top = t1 + (cf.pos === 'top' ? mg : 0), bot = t0 - (cf.pos === 'top' ? 0 : mg);
+      need = Math.max(need, sheetLen(top - bot, cf)); cols.push([s0, bot, top, diag]);
     }
     var joints = [], rows = 1;
     if (need > cf.max + 1e-9) {
@@ -1630,7 +1631,7 @@ body.quick .adv { display: none !important; }
     var rects = [];
     cols.forEach(function (c) {
       var y = c[1], ck = c[0].toFixed(2), om = num(ov[ck] != null && ov[ck] !== '' ? ov[ck] : ov['*']);
-      if (om >= 1 && c[3] && sheetLen(c[2] - y, cf) > om + 1e-9 && c[2] - y - om <= 0.10 + 1e-9) {
+      if (om >= 1 && c[3] && sheetLen(c[2] - y, cf) > om + 1e-9 && c[2] - y - om <= cf.trim + 1e-9) {
         rects.push({ x: c[0], y: y, len: Math.floor(om * 20 + 1e-9) / 20, ck: ck, own: true }); return; // запас на подрезку срезаем, лишний кусок не нужен
       }
       if (om >= 1 && sheetLen(c[2] - y, cf) > om + 1e-9) {
@@ -1797,11 +1798,13 @@ body.quick .adv { display: none !important; }
     }).join('');
     var areaWaste = r2(g.area * (1 + Math.max(0, num(P.waste)) / 100));
     box.innerHTML = '<h2>Раскладка листов</h2>' +
-      '<p class="hint" style="margin:0 0 10px">Листы от карниза до конька, по скатам. Длина — по самому длинному месту полосы. Прямые листы — точно по скату, косые (у рёбер и ендов) — +10 см на подрезку' + (cf.step > 0 ? ', длина кратна шагу волны ' + fmt(cf.step * 100, 0) + ' см' : '') + '.</p>' +
+      '<p class="hint" style="margin:0 0 10px">Листы от карниза до конька, по скатам. Длина — по самому длинному месту полосы. Прямые листы — точно по скату, косые (у рёбер и ендов) — +' + fmt(cf.trim * 100, 0) + ' см на подрезку, ' + (cf.pos === 'top' ? 'сверху' : 'снизу, у карниза') + (cf.step > 0 ? ', длина кратна шагу волны ' + fmt(cf.step * 100, 0) + ' см' : '') + '.</p>' +
       '<div class="grid2" style="margin-bottom:10px">' +
       '<label class="field"><span>Полезная ширина, м</span><input class="inp" data-cut="wEff" type="text" inputmode="decimal" autocomplete="off" value="' + fmt(cf.wEff, 3) + '"></label>' +
       '<label class="field"><span>Полная ширина, м</span><input class="inp" data-cut="wFull" type="text" inputmode="decimal" autocomplete="off" value="' + fmt(cf.wFull, 2) + '"></label>' +
       '<label class="field"><span>Макс. длина листа, м</span><input class="inp" data-cut="max" type="text" inputmode="decimal" autocomplete="off" value="' + fmt(cf.max, 2) + '"></label>' +
+      '<label class="field"><span>Запас на косых листах, см</span><input class="inp" data-cut="trim" type="text" inputmode="decimal" autocomplete="off" value="' + fmt(cf.trim * 100, 0) + '"></label>' +
+      '<label class="field"><span>Запас где</span><select class="inp" data-cut="pos"><option value="bottom"' + (cf.pos === 'bottom' ? ' selected' : '') + '>Снизу, у карниза</option><option value="top"' + (cf.pos === 'top' ? ' selected' : '') + '>Сверху, у конька</option></select></label>' +
       (P.cover === 'metal' ? '<label class="field"><span>Шаг волны, м</span><input class="inp" data-cut="step" type="text" inputmode="decimal" autocomplete="off" value="' + fmt(cf.step, 2) + '"></label>' : '') +
       '</div>' +
       '<div class="pl-sum">' + rows +
@@ -1810,7 +1813,7 @@ body.quick .adv { display: none !important; }
       '<span>Для сравнения: скаты + запас ' + fmt(num(P.waste) || 0, 0) + '%</span><span class="v">' + fmt(areaWaste, 1) + ' м²</span></div>' +
 (cut.faces.some(function (f) { return f.joint.length; }) ? '<p class="hint">Есть скаты длиннее листа: листы идут рядами, нахлёст ' + fmt(cf.lap * 100, 0) + ' см.</p>' : '') +
       slopesKey(cut.faces) + facesH +
-      '<div class="tgl" style="margin-top:8px"><label for="f-byCut">Покрытие в смете — по раскрою<small>Вместо «площадь скатов + запас %»</small></label><span class="sw"><input type="checkbox" id="f-byCut" data-f="byCut"' + (P.byCut ? ' checked' : '') + '><i></i></span></div>' +
+      '<div class="tgl" style="margin-top:8px"><label for="f-byCut">Покрытие в смете — по раскрою<small>Вместо «площадь скатов + запас %». На длины листов не влияет — они задаются выше.</small></label><span class="sw"><input type="checkbox" id="f-byCut" data-f="byCut"' + (P.byCut ? ' checked' : '') + '><i></i></span></div>' +
       '<button type="button" class="btn full" data-act="cut-copy" style="margin-top:10px">Скопировать список листов</button>' +
       '<button type="button" class="btn primary full" data-act="cut-print" style="margin-top:10px">Печать раскладки</button>';
     box._text = cutText(cut);
@@ -2776,6 +2779,7 @@ body.quick .adv { display: none !important; }
     if (ck) {
       if (!cutCfg[P.cover]) cutCfg[P.cover] = {};
       cutCfg[P.cover][ck] = el.value; lsSet('krv.cutcfg.v1', cutCfg);
+      if (el.tagName === 'SELECT') { renderQuote(); return; }
       refreshQuoteNumbers(); return; // карточка перерисуется при выходе из поля
     }
     var lk = el.getAttribute('data-len');
