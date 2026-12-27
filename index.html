@@ -595,6 +595,7 @@ body.quick .adv { display: none !important; }
     <div class="card">
       <h2>Резервная копия</h2>
       <p class="note">Цены и архив хранятся только в этом телефоне. Время от времени копируйте данные и отправляйте себе в WhatsApp или Telegram.</p>
+      <p class="note"><b>На iPhone ссылка в Safari и приложение на экране «Домой» — это два разных хранилища.</b> Чтобы перенести сметы: в Safari — «Скопировать данные», потом в приложении — «Восстановить», вставить и нажать «Восстановить из текста». Сметы добавятся к тем, что уже есть.</p>
       <div class="row-btns" style="margin-top:10px">
         <button type="button" class="btn" data-act="backup-copy">Скопировать данные</button>
         <button type="button" class="btn" data-act="backup-show">Восстановить</button>
@@ -613,6 +614,7 @@ body.quick .adv { display: none !important; }
     <div class="card help">
       <h2>Справка</h2>
       <p class="hint" id="helpVer" style="margin:0 0 6px"></p>
+      <button type="button" class="btn small" data-act="upd-check" style="margin:0 0 10px">Проверить обновление</button>
 
       <details open><summary>Как сделать смету за минуту</summary>
         <ol>
@@ -726,6 +728,7 @@ body.quick .adv { display: none !important; }
           <li>Чертёж — вид снаружи, лицом к скату. Листы нумеруются слева направо, снизу вверх.</li>
           <li>Если скат длиннее <b>макс. длины листа</b>, листы идут рядами с нахлёстом.</li>
           <li><b>Стропильная система — отдельно</b> (внизу сметы): заказ пиломатериала для другого поставщика — объёмы, штуки по длине доски, самое длинное стропило. Своя печать и «Скопировать заказ». Переключатель «Отдельным заказом» (включён) убирает её из сметы и итога; монтаж стропильной системы остаётся в работах.</li>
+          <li><b>Новая версия.</b> Приложение само проверяет сайт и показывает внизу «Есть новая версия — Обновить». Можно проверить вручную: «?» → «Проверить обновление».</li>
           <li><b>⟳ Обновить</b> (вверху сметы) — пересчитать всё заново. <b>Стереть всё</b> — убрать все ручные правки сметы: количества, удалённые и добавленные строки, скидку, резы листов. Размеры дома, заказчик и цены остаются. Нажать два раза.</li>
           <li>Нажмите на лист на чертеже раскладки — можно задать ему свою макс. длину (например 4,5 м): нижний лист будет такой, остаток пойдёт выше. Кнопка «на весь скат» режет так все длинные листы ската.</li>
           <li>На вальме раскладка идёт от середины, одинаково в обе стороны.</li>
@@ -939,7 +942,7 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '3.0 от 27.12.2026';
+  var APP_VERSION = '3.1 от 27.12.2026';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyPlanLen() {
@@ -2625,6 +2628,27 @@ body.quick .adv { display: none !important; }
     $('archive').innerHTML = html;
   }
 
+  /* ---------- обновление приложения ---------- */
+  // узнаём версию на сайте (мимо кэша) и, если она новее, предлагаем обновить
+  function checkUpdate(manual) {
+    if (manual) toast('Проверяю…');
+    fetch('./index.html?fresh=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+      var m = /var APP_VERSION = '([^']+)'/.exec(t || ''), v = m ? m[1] : '';
+      if (!v) { if (manual) toast('Нет связи с сайтом, попробуйте позже'); return; }
+      if (v === APP_VERSION) { if (manual) toast('У вас последняя версия ' + v.split(' ')[0]); return; }
+      var b = $('updBar');
+      if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.setAttribute('data-noprint', ''); b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:60;background:#2c3135;color:#fff;border-radius:16px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25)'; document.body.appendChild(b); }
+      b.innerHTML = '<span style="flex:1">Есть новая версия ' + esc(v.split(' ')[0]) + '</span><button type="button" class="btn small primary" data-act="upd-go">Обновить</button>';
+    }).catch(function () { if (manual) toast('Нет связи с сайтом, попробуйте позже'); });
+  }
+  function applyUpdate() {
+    toast('Обновляю…');
+    var done = function () { location.reload(); };
+    // убираем старую копию приложения; данные (сметы, цены, архив) не трогаются
+    var p = window.caches ? caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('krovlya95-') === 0 && k !== 'krovlya95-fonts'; }).map(function (k) { return caches.delete(k); })); }) : Promise.resolve();
+    p.then(function () { return navigator.serviceWorker && navigator.serviceWorker.getRegistration ? navigator.serviceWorker.getRegistration().then(function (r) { return r && r.update(); }) : null; }).then(done, done);
+  }
+
   /* ---------- общие ---------- */
   var toastTimer = null;
   function toast(msg) { var t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 2200); }
@@ -2685,6 +2709,8 @@ body.quick .adv { display: none !important; }
     if (act !== 'frame-print') document.body.classList.remove('print-frame');
 
     if (act === 'tab') { showTab(btn.getAttribute('data-tab')); return; }
+    if (act === 'upd-check') { checkUpdate(true); return; }
+    if (act === 'upd-go') { applyUpdate(); return; }
     if (act === 'q-refresh') {
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
       selSheet = null; saveDraft(); renderQuote(); toast('Смета пересчитана'); return;
@@ -2805,7 +2831,7 @@ body.quick .adv { display: none !important; }
       catalog = defaultCatalog(); openPriceId = null; lsSet(KEY.cat, catalog); renderPrices(); toast('Стандартные цены восстановлены'); return;
     }
     if (act === 'backup-copy') {
-      copyText(JSON.stringify({ app: 'krovlya95', v: 1, catalog: catalog, company: company, archive: lsGet(KEY.arch, []) }), 'Данные скопированы. Сохраните их в чате.');
+      copyText(JSON.stringify({ app: 'krovlya95', v: 2, catalog: catalog, company: company, archive: lsGet(KEY.arch, []), draft: P, cutcfg: cutCfg, boardlen: boardLen }), 'Данные скопированы. Вставьте их в приложении или сохраните в чате.');
       return;
     }
     if (act === 'backup-show') { $('restoreBox').hidden = !$('restoreBox').hidden; return; }
@@ -2815,8 +2841,19 @@ body.quick .adv { display: none !important; }
         if (!d || d.app !== 'krovlya95' || !d.catalog) throw new Error('bad');
         catalog = d.catalog; lsSet(KEY.cat, catalog);
         if (d.company) { company = d.company; lsSet(KEY.co, company); }
-        if (d.archive) lsSet(KEY.arch, d.archive);
-        $('restoreText').value = ''; $('restoreBox').hidden = true; renderPrices(); toast('Данные восстановлены');
+        var added = 0;
+        if (d.archive && d.archive.length) {
+          // архив объединяется: сметы, которые уже есть здесь, не дублируются
+          var cur = lsGet(KEY.arch, []) || [], have = {};
+          cur.forEach(function (a) { have[a.id] = 1; });
+          d.archive.forEach(function (a) { if (a && !have[a.id]) { cur.push(a); added++; } });
+          lsSet(KEY.arch, cur);
+        }
+        if (d.cutcfg) { cutCfg = d.cutcfg; lsSet('krv.cutcfg.v1', cutCfg); }
+        if (d.boardlen) { boardLen = d.boardlen; lsSet('krv.boardlen.v1', boardLen); }
+        // текущую смету заменяем только если здесь она пустая, чтобы не потерять начатую работу
+        if (d.draft && d.draft.num && !P.client && !P.address && !num(P.length) && !num(P.width)) { P = d.draft; lsSet(KEY.proj, P); }
+        $('restoreText').value = ''; $('restoreBox').hidden = true; renderPrices(); toast('Данные перенесены' + (added ? ': смет в архиве +' + added : ''));
       } catch (err) { toast('Не получилось: вставьте текст целиком'); }
       return;
     }
@@ -2928,6 +2965,7 @@ body.quick .adv { display: none !important; }
     document.addEventListener('focusout', onBlur);
     showTab(['object', 'quote', 'prices', 'archive'].indexOf(tab) >= 0 ? tab : 'object');
 
+    if (!ARTIFACT && location.protocol !== 'file:') setTimeout(function () { checkUpdate(false); }, 2500);
     if (!ARTIFACT && 'serviceWorker' in navigator && location.protocol !== 'file:') {
       navigator.serviceWorker.register('./sw.js').catch(function () { });
     }

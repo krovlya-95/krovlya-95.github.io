@@ -1,5 +1,5 @@
 /* Service worker: приложение работает без интернета после первого открытия. */
-var CACHE = 'krovlya95-30-frameapart';
+var CACHE = 'krovlya95-31-update';
 var FONT_CACHE = 'krovlya95-fonts';
 var ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
@@ -29,18 +29,21 @@ self.addEventListener('fetch', function (e) {
   }
   if (url.origin !== self.location.origin) return;
 
-  // страница приложения: сначала сеть (всегда последняя версия), без сети или при медленной сети (>4 с) — из кэша
+  // проверка обновления со страницы: только сеть, мимо кэша
+  if (url.searchParams.has('fresh')) return;
+
+  // страница приложения: сначала сеть (всегда последняя версия); без сети или при медленной сети (>4 с) — из кэша.
+  // Скачанная новая версия сохраняется в кэш даже если ответили из кэша (waitUntil) — при следующем открытии будет новая.
   if (req.mode === 'navigate') {
-    e.respondWith(caches.open(CACHE).then(function (c) {
-      var net = fetch(req, { cache: 'no-store' }).then(function (res) {
-        if (res && res.ok) c.put('./index.html', res.clone());
-        return res;
-      });
-      var slow = new Promise(function (ok) { setTimeout(ok, 4000); }).then(function () {
-        return c.match('./index.html').then(function (hit) { return hit || net; });
-      });
-      return Promise.race([net.catch(function () { return c.match('./index.html'); }), slow]);
-    }));
+    var saved = null;
+    var net = fetch(req, { cache: 'no-store' }).then(function (res) {
+      if (res && res.ok) { var cl = res.clone(); saved = caches.open(CACHE).then(function (c) { return c.put('./index.html', cl); }); }
+      return res;
+    });
+    e.waitUntil(net.then(function () { return saved; }).catch(function () { }));
+    var cached = function () { return caches.open(CACHE).then(function (c) { return c.match('./index.html'); }); };
+    var slow = new Promise(function (ok) { setTimeout(ok, 4000); }).then(function () { return cached().then(function (hit) { return hit || net; }); });
+    e.respondWith(Promise.race([net.catch(function () { return cached(); }), slow]));
     return;
   }
 
