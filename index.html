@@ -929,7 +929,7 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '2.5 от 27.12.2026';
+  var APP_VERSION = '2.6 от 27.12.2026';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyPlanLen() {
@@ -1768,6 +1768,13 @@ body.quick .adv { display: none !important; }
     return '<div class="card" data-noprint style="margin:8px 0 0;padding:12px;border:2px solid var(--accent)">' +
       '<b>Лист' + (rs.length > 1 ? 'ы' : '') + ' ' + rs.map(function (r) { return '№' + r.n + ' (' + mLen(r.len) + ' м)'; }).join(' + ') + '</b>' +
       '<p class="hint" style="margin:4px 0 8px">Полоса целиком — ' + mLen(full) + ' м. Задайте макс. длину листа: нижний лист будет такой длины, остаток — выше, нахлёст ' + fmt(cf.lap * 100, 0) + ' см' + ((cf.step || cf.wave) > 0 ? ', стык только по ступени волны (' + fmt((cf.step || cf.wave) * 100, 0) + ' см) — из-за замков черепицы' : '') + '.</p>' +
+      (function () {
+        var st = cf.step > 0 ? cf.step : cf.wave, om = num(v);
+        if (!st || om < 1) return '';
+        var lo = Math.floor((om - cf.base) / st + 1e-9) * st + cf.base, hi = lo + st;
+        if (Math.abs(lo - om) < 0.005) return '';
+        return '<p class="hint" style="margin:0 0 8px"><b>' + mLen(om) + ' м не попадает на ступень.</b> По замкам можно ' + mLen(r2(lo)) + ' или ' + mLen(r2(hi)) + ' м — берётся ' + mLen(r2(lo)) + '.</p>';
+      })() +
       (rs.length > 1 && rs[rs.length - 1].len < 1 ? '<p class="hint" style="margin:0 0 8px;color:#c0392b"><b>Верхний кусок ' + mLen(rs[rs.length - 1].len) + ' м — короткий, неудобно ставить.</b> Можно увеличить макс. длину или разделить полосу поровну.</p>' : '') +
       '<label class="field"><span>Макс. длина листа в этой полосе, м</span><input class="inp" id="smax-in" data-smax="' + i + '|' + ck + '" type="text" inputmode="decimal" autocomplete="off" placeholder="' + mLen(cf.max) + '" value="' + esc(v) + '"></label>' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">' +
