@@ -717,6 +717,7 @@ body.quick .adv { display: none !important; }
           <li>Запас: <b>5 см</b> на прямых листах, <b>10 см</b> на косых. Длина округляется вверх до 5 см. Если поставщик режет только по волне, впишите <b>шаг волны</b> (например 0,35). Короче 0,5 м листы не считаются.</li>
           <li>Чертёж — вид снаружи, лицом к скату. Листы нумеруются слева направо, снизу вверх.</li>
           <li>Если скат длиннее <b>макс. длины листа</b>, листы идут рядами с нахлёстом.</li>
+          <li>Нажмите на лист на чертеже раскладки — можно задать ему свою макс. длину (например 4,5 м): нижний лист будет такой, остаток пойдёт выше. Кнопка «на весь скат» режет так все длинные листы ската.</li>
           <li>На вальме раскладка идёт от середины, одинаково в обе стороны.</li>
           <li><b>Полезная ширина</b>, <b>полная ширина</b> и <b>шаг волны</b> — впишите данные вашего листа, если они другие.</li>
           <li><b>Покрытие в смете — по раскрою</b>: в смету пойдёт площадь листов из раскроя, а не «площадь скатов + запас %».</li>
@@ -905,7 +906,7 @@ body.quick .adv { display: none !important; }
       manualLen: false, len: { ridge: '', hip: '', valley: '', eaves: '', gable: '', abut: '' },
       insulOn: false, insulThick: '', drainOn: false, drains: '', drainH: '',
       soffitOn: false, laborOn: true, waste: '10', discount: '',
-      qty: {}, off: {}, extras: [], lineOv: {}, hipAngle: '', wallSlopes: false, ridgeLen: '',
+      qty: {}, off: {}, extras: [], lineOv: {}, sheetMax: {}, hipAngle: '', wallSlopes: false, ridgeLen: '',
       byCut: true // покрытие считаем по раскладке: «площадь + 10%» на вальмах занижает
     };
   }
@@ -928,7 +929,7 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '2.1 от 27.12.2026';
+  var APP_VERSION = '2.2 от 27.12.2026';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyPlanLen() {
@@ -1597,7 +1598,8 @@ body.quick .adv { display: none !important; }
       return Math.abs((q[0] - a[0]) * (b[1] - q[1]) - (q[1] - a[1]) * (b[0] - q[0])) > 1e-4;
     });
   }
-  function layoutPoly(polys, cf) {
+  function layoutPoly(polys, cf, ov) {
+    ov = ov || {};
     var all = [].concat.apply([], polys), tri = polys.length === 1 && corners(polys[0]).length === 3;
     var xs = all.map(function (q) { return q[0]; }), ys = all.map(function (q) { return q[1]; });
     var sMin = Math.min.apply(null, xs), sMax = Math.max.apply(null, xs), yMin = Math.min.apply(null, ys), yMax = Math.max.apply(null, ys);
@@ -1627,12 +1629,21 @@ body.quick .adv { display: none !important; }
     }
     var rects = [];
     cols.forEach(function (c) {
-      var y = c[1];
+      var y = c[1], ck = c[0].toFixed(2), om = num(ov[ck] != null && ov[ck] !== '' ? ov[ck] : ov['*']);
+      if (om >= 1 && sheetLen(c[2] - y, cf) > om + 1e-9) {
+        // своя макс. длина у полосы: нижний лист — сколько можно, остальное выше с нахлёстом
+        var L = cf.wave ? Math.floor((om - cf.lap) / cf.wave + 1e-9) * cf.wave + cf.lap : Math.floor(om * 20 + 1e-9) / 20;
+        if (L - cf.lap > 0.3) {
+          while (sheetLen(c[2] - y, cf) > om + 1e-9) { rects.push({ x: c[0], y: y, len: r2(L), ck: ck, own: true }); y += L - cf.lap; }
+          rects.push({ x: c[0], y: y, len: sheetLen(c[2] - y, cf), ck: ck, own: true });
+          return;
+        }
+      }
       joints.forEach(function (j) {
         // короткий кусок (меньше 1,2 м) сверху не делаем, если хватает одного листа
-        if (j > y + 0.3 && c[2] > j + cf.lap && (c[2] - j >= 1.2 || sheetLen(c[2] - y, cf) > cf.max + 1e-9)) { rects.push({ x: c[0], y: y, len: sheetLen(j + cf.lap - y, cf) }); y = j; }
+        if (j > y + 0.3 && c[2] > j + cf.lap && (c[2] - j >= 1.2 || sheetLen(c[2] - y, cf) > cf.max + 1e-9)) { rects.push({ x: c[0], y: y, len: sheetLen(j + cf.lap - y, cf), ck: ck }); y = j; }
       });
-      rects.push({ x: c[0], y: y, len: sheetLen(c[2] - y, cf) });
+      rects.push({ x: c[0], y: y, len: sheetLen(c[2] - y, cf), ck: ck });
     });
     rects.sort(function (a, b) { return Math.abs(a.x - b.x) > 1e-6 ? a.x - b.x : a.y - b.y; });
     rects.forEach(function (r, i) { r.n = i + 1; });
@@ -1675,7 +1686,7 @@ body.quick .adv { display: none !important; }
       polys = polys.map(function (po) { return po.map(function (q) { return [q[0] - x0, q[1] - y0]; }); });
       var outline = [];
       polys.forEach(function (po, k) { po.forEach(function (q, i) { if (!fs[k].edges || fs[k].edges[i] !== 'seam') outline.push([q, po[(i + 1) % po.length]]); }); });
-      var lay = layoutPoly(polys, cf), sheets = lay.rects.map(function (r) { return r.len; });
+      var lay = layoutPoly(polys, cf, (p.sheetMax || {})[faces.length]), sheets = lay.rects.map(function (r) { return r.len; });
       sheets.forEach(function (len) { all[len.toFixed(2)] = (all[len.toFixed(2)] || 0) + 1; count++; areaFull += len * cf.wFull; maxL = Math.max(maxL, len); });
       if (sheets.length) faces.push({
         eave: eave, sheets: sheets, diag: lay.diag, tri: lay.tri, polys: polys, outline: outline, rects: lay.rects, joint: lay.joint,
@@ -1692,7 +1703,8 @@ body.quick .adv { display: none !important; }
     return Object.keys(m).sort(function (a, b) { return b - a; }).map(function (k) { return mLen(+k) + ' м × ' + m[k]; }).join(', ');
   }
   // Чертёж раскладки ската: контур, листы, номер и длина каждого, линейка в метрах
-  function layoutSvg(f, cf) {
+  var selSheet = null; // выбранная полоса листов на чертеже: { i: скат, ck: полоса }
+  function layoutSvg(f, cf, fi) {
     var X0 = 1e9, X1 = -1e9, Y0 = 1e9, Y1 = -1e9;
     f.polys.forEach(function (po) { po.forEach(function (q) { X0 = Math.min(X0, q[0]); X1 = Math.max(X1, q[0]); Y0 = Math.min(Y0, q[1]); Y1 = Math.max(Y1, q[1]); }); });
     var ex = X0, sx0 = X0;
@@ -1701,14 +1713,18 @@ body.quick .adv { display: none !important; }
     var K = 1000 / Math.max(X1 - X0 + 1.2, 9), W = (X1 - X0 + 1.2) * K, H = (Y1 - Y0 + 1.3) * K;
     var fx = function (x) { return ((x - X0 + 0.9) * K).toFixed(1); }, fy = function (y) { return ((Y1 - y + 0.25) * K).toFixed(1); };
     var fs = Math.min(26, 0.36 * K), o = '';
+    var sel = selSheet && selSheet.i === fi ? selSheet.ck : null, hi = '';
     f.rects.forEach(function (r) {
       var w = cf.wEff * K, h = r.len * K;
-      o += '<rect x="' + fx(r.x) + '" y="' + fy(r.y + r.len) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" fill="#f7f3e6" fill-opacity=".75" stroke="#555" stroke-width="1.4"/>';
+      o += '<g data-act="sheet" data-i="' + fi + '" data-ck="' + r.ck + '" style="cursor:pointer"><rect x="' + fx(r.x) + '" y="' + fy(r.y + r.len) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + (r.own ? '#fbe3a1' : '#f7f3e6') + '" fill-opacity=".75" stroke="#555" stroke-width="1.4"/>';
       if (cf.wave) for (var y = cf.wave; y < r.len - 0.05; y += cf.wave) o += '<path d="M' + fx(r.x) + ' ' + fy(r.y + y) + 'h' + w.toFixed(1) + '" stroke="#b9b39d" stroke-width=".8"/>';
+      o += '</g>';
+      if (sel === r.ck) hi += '<rect x="' + fx(r.x) + '" y="' + fy(r.y + r.len) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" fill="none" stroke="#f2b705" stroke-width="5" pointer-events="none"/>';
     });
-    o += '<path d="' + f.outline.map(function (e) { return 'M' + fx(e[0][0]) + ' ' + fy(e[0][1]) + 'L' + fx(e[1][0]) + ' ' + fy(e[1][1]); }).join('') + '" fill="none" stroke="#c0392b" stroke-width="3.5" stroke-linecap="round"/>';
+    o += hi;
+    o += '<path d="' + f.outline.map(function (e) { return 'M' + fx(e[0][0]) + ' ' + fy(e[0][1]) + 'L' + fx(e[1][0]) + ' ' + fy(e[1][1]); }).join('') + '" fill="none" stroke="#c0392b" stroke-width="3.5" stroke-linecap="round" pointer-events="none"/>';
     f.rects.forEach(function (r) {
-      var cx = fx(r.x + cf.wEff / 2), cy = +fy(r.y + r.len / 2), halo = ' text-anchor="middle" fill="#111" stroke="#f7f3e6" stroke-width="5" paint-order="stroke"';
+      var cx = fx(r.x + cf.wEff / 2), cy = +fy(r.y + r.len / 2), halo = ' text-anchor="middle" fill="#111" stroke="#f7f3e6" stroke-width="5" paint-order="stroke" pointer-events="none"';
       var one = r.len < 0.95;
       o += '<text x="' + cx + '" y="' + (one ? cy + fs * 0.35 : cy - fs * 0.15).toFixed(1) + '" font-size="' + fs.toFixed(1) + '" font-weight="700"' + halo + '>' + (one ? r.n + ': ' + mLen(r.len) : '№' + r.n) + '</text>';
       if (!one) o += '<text x="' + cx + '" y="' + (cy + fs).toFixed(1) + '" font-size="' + fs.toFixed(1) + '"' + halo + '>' + mLen(r.len) + '</text>';
@@ -1737,9 +1753,26 @@ body.quick .adv { display: none !important; }
     });
     return '<svg class="lay" style="max-width:420px;margin:12px auto 0" viewBox="0 0 ' + ((x1 - x0) * K + 20).toFixed(0) + ' ' + ((y1 - y0) * K + 20).toFixed(0) + '" role="img" aria-label="Номера скатов, вид сверху">' + o + t + '</svg><p class="hint" style="text-align:center">Номера скатов, вид сверху</p>';
   }
+  function sheetEditor(f, i, cf) {
+    var ov = (P.sheetMax || {})[i] || {}, all = ov['*'] != null && ov['*'] !== '';
+    var foot = (all ? '<p class="hint" style="margin:6px 0 0">Для всего ската: листы не длиннее ' + esc(ov['*']) + ' м. <button type="button" class="btn small" data-act="sheet-allreset" data-i="' + i + '">Убрать</button></p>' : '');
+    if (!selSheet || selSheet.i !== i) return foot ? '<div data-noprint>' + foot + '</div>' : '';
+    var ck = selSheet.ck, rs = f.rects.filter(function (r) { return r.ck === ck; });
+    if (!rs.length) return foot ? '<div data-noprint>' + foot + '</div>' : '';
+    var full = rs.reduce(function (m, r) { return m + r.len; }, 0) - cf.lap * (rs.length - 1), v = ov[ck] != null ? ov[ck] : '';
+    return '<div class="card" data-noprint style="margin:8px 0 0;padding:12px;border:2px solid var(--accent)">' +
+      '<b>Лист' + (rs.length > 1 ? 'ы' : '') + ' ' + rs.map(function (r) { return '№' + r.n + ' (' + mLen(r.len) + ' м)'; }).join(' + ') + '</b>' +
+      '<p class="hint" style="margin:4px 0 8px">Полоса целиком — ' + mLen(full) + ' м. Задайте макс. длину листа: нижний лист будет такой длины, остаток — выше, нахлёст ' + fmt(cf.lap * 100, 0) + ' см' + (cf.wave ? ', рез по шагу волны ' + fmt(cf.wave * 100, 0) + ' см' : '') + '.</p>' +
+      '<label class="field"><span>Макс. длина листа в этой полосе, м</span><input class="inp" id="smax-in" data-smax="' + i + '|' + ck + '" type="text" inputmode="decimal" autocomplete="off" placeholder="' + mLen(cf.max) + '" value="' + esc(v) + '"></label>' +
+      '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">' +
+      '<button type="button" class="btn small primary" data-act="sheet-ok">Готово</button>' +
+      '<button type="button" class="btn small" data-act="sheet-all" data-i="' + i + '">Эту длину — на весь скат</button>' +
+      (v !== '' ? '<button type="button" class="btn small" data-act="sheet-reset" data-i="' + i + '" data-ck="' + ck + '">Как было</button>' : '') +
+      '</div>' + foot + '</div>';
+  }
   function layoutCard(f, i, cf) {
-    return '<section class="layp"><h3>Скат ' + (i + 1) + (f.tri ? ' (вальма)' : '') + '</h3><p class="hint">Карниз ' + fmt(f.eave, 2) + ' м · площадь ' + fmt(f.area, 1) + ' м² · ' + f.rects.length + ' лист. Слева направо, снизу вверх.</p>' +
-      layoutSvg(f, cf) + '<p class="hint">' + groupList(f.sheets) + '</p></section>';
+    return '<section class="layp"><h3>Скат ' + (i + 1) + (f.tri ? ' (вальма)' : '') + '</h3><p class="hint">Карниз ' + fmt(f.eave, 2) + ' м · площадь ' + fmt(f.area, 1) + ' м² · ' + f.rects.length + ' лист. Слева направо, снизу вверх. <span data-noprint>Нажмите на лист, чтобы разрезать.</span></p>' +
+      layoutSvg(f, cf, i) + sheetEditor(f, i, cf) + '<p class="hint">' + groupList(f.sheets) + '</p></section>';
   }
   function cutText(cut) {
     var t = ['Раскрой листов: ' + COVER[P.cover], 'Полезная ширина ' + fmt(cut.cf.wEff, 3) + ' м, полная ' + fmt(cut.cf.wFull, 2) + ' м', ''];
@@ -2581,6 +2614,23 @@ body.quick .adv { display: none !important; }
     if (act !== 'cut-print') document.body.classList.remove('print-cut');
 
     if (act === 'tab') { showTab(btn.getAttribute('data-tab')); return; }
+    if (act === 'sheet' || act === 'sheet-ok' || act === 'sheet-reset' || act === 'sheet-all' || act === 'sheet-allreset') {
+      var si = +btn.getAttribute('data-i'), smv = $('smax-in');
+      if (!P.sheetMax) P.sheetMax = {};
+      if (act === 'sheet') {
+        var nck = btn.getAttribute('data-ck');
+        selSheet = selSheet && selSheet.i === si && selSheet.ck === nck ? null : { i: si, ck: nck };
+      } else if (act === 'sheet-ok') selSheet = null;
+      else if (act === 'sheet-reset') { if (P.sheetMax[si]) delete P.sheetMax[si][btn.getAttribute('data-ck')]; }
+      else if (act === 'sheet-all') {
+        var av = smv ? smv.value.trim() : '';
+        if (num(av) < 1) { toast('Сначала введите длину, от 1 м'); return; }
+        P.sheetMax[si] = { '*': av }; selSheet = null; toast('Скат ' + (si + 1) + ': листы не длиннее ' + av + ' м');
+      } else if (act === 'sheet-allreset') delete P.sheetMax[si];
+      saveDraft(); renderQuote();
+      if (act === 'sheet' && selSheet) { var ni = $('smax-in'); if (ni) { try { ni.scrollIntoView({ block: 'center' }); } catch (er) {} ni.focus(); } }
+      return;
+    }
     if (act === 'cut-print') {
       document.body.classList.add('print-cut');
       // класс снимается при следующем нажатии: на iPhone afterprint может прийти раньше самой печати
@@ -2712,6 +2762,12 @@ body.quick .adv { display: none !important; }
       if (f === 'byCut') renderQuote();
       return;
     }
+    var sm = el.getAttribute('data-smax');
+    if (sm) {
+      var sp = sm.split('|'); if (!P.sheetMax) P.sheetMax = {}; if (!P.sheetMax[sp[0]]) P.sheetMax[sp[0]] = {};
+      if (el.value.trim() === '') delete P.sheetMax[sp[0]][sp[1]]; else P.sheetMax[sp[0]][sp[1]] = el.value.trim();
+      saveDraft(); refreshQuoteNumbers(); return; // чертёж перерисуется при выходе из поля
+    }
     var ck = el.getAttribute('data-cut');
     if (ck) {
       if (!cutCfg[P.cover]) cutCfg[P.cover] = {};
@@ -2760,6 +2816,8 @@ body.quick .adv { display: none !important; }
     // при выходе из поля количества перерисовываем, чтобы показать расчётное значение
     var el = e.target, q = el.getAttribute && el.getAttribute('data-q');
     if (el.getAttribute && el.getAttribute('data-cut')) { renderQuote(); return; }
+    // с задержкой: нажатие на кнопку под полем успевает сработать до перерисовки
+    if (el.getAttribute && el.getAttribute('data-smax')) { setTimeout(function () { if (document.activeElement !== $('smax-in')) renderQuote(); }, 250); return; }
     if (q && el.value.trim() === '' && !Object.prototype.hasOwnProperty.call(P.qty, q)) renderQuote();
   }
 
