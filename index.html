@@ -929,7 +929,7 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '2.6 от 27.12.2026';
+  var APP_VERSION = '2.7 от 27.12.2026';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyPlanLen() {
@@ -1648,7 +1648,9 @@ body.quick .adv { display: none !important; }
         // короткий кусок (меньше 1,2 м) сверху не делаем, если хватает одного листа
         if (j > y + 0.3 && c[2] > j + cf.lap && (c[2] - j >= 1.2 || sheetLen(c[2] - y, cf) > cf.max + 1e-9)) { rects.push({ x: c[0], y: y, len: sheetLen(j + cf.lap - y, cf), ck: ck }); y = j; }
       });
-      rects.push({ x: c[0], y: y, len: sheetLen(c[2] - y, cf), ck: ck });
+      // лист, который не доходит до карниза (низ по ендове): ставим вровень с коньком, излишек — вниз, в рез ендовы
+      var ln = sheetLen(c[2] - y, cf), yy = y === c[1] && c[1] > yMin + 0.02 ? r2(c[2] - ln) : y;
+      rects.push({ x: c[0], y: yy, len: ln, ck: ck });
     });
     rects.sort(function (a, b) { return Math.abs(a.x - b.x) > 1e-6 ? a.x - b.x : a.y - b.y; });
     rects.forEach(function (r, i) { r.n = i + 1; });
