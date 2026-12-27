@@ -714,7 +714,7 @@ body.quick .adv { display: none !important; }
         <p>Для металлочерепицы и профнастила приложение рисует каждый скат с листами: номер, длина и место каждого листа. Сверху — схема крыши с номерами скатов и список для заказа.</p>
         <ul>
           <li>Длина листа берётся по <b>самому длинному месту</b> полосы. У рёбер и ендов лист режется наискось, поэтому короткий край не считается — иначе в углах не хватит.</li>
-          <li>Запас: <b>5 см</b> на прямых листах, <b>10 см</b> на косых. Длина округляется вверх до 5 см. Если поставщик режет только по волне, впишите <b>шаг волны</b> (например 0,35). Короче 0,5 м листы не считаются.</li>
+          <li>Прямые листы — точно по длине ската, косые (у рёбер и ендов) — <b>+10 см</b> на подрезку. Длина округляется вверх до 5 см. Если поставщик режет только по волне, впишите <b>шаг волны</b> (например 0,35). Короче 0,5 м листы не считаются.</li>
           <li>Чертёж — вид снаружи, лицом к скату. Листы нумеруются слева направо, снизу вверх.</li>
           <li>Если скат длиннее <b>макс. длины листа</b>, листы идут рядами с нахлёстом.</li>
           <li>Нажмите на лист на чертеже раскладки — можно задать ему свою макс. длину (например 4,5 м): нижний лист будет такой, остаток пойдёт выше. Кнопка «на весь скат» режет так все длинные листы ската.</li>
@@ -929,7 +929,7 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '2.2 от 27.12.2026';
+  var APP_VERSION = '2.3 от 27.12.2026';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyPlanLen() {
@@ -1567,7 +1567,7 @@ body.quick .adv { display: none !important; }
   /* ---------- раскрой листов (металлочерепица, профнастил) ---------- */
   // Лист кладётся от карниза к коньку. На каждый скат — полосы шириной «полезная ширина листа».
   // Длина листа в полосе = самое длинное место ската в этой полосе (срез по ребру/ендове берётся по длинному краю),
-  // плюс запас: 5 см на прямых листах, 10 см на косых (у рёбер и ендов). Металлочерепица — с кратностью шагу волны.
+  // плюс запас 10 см только на косых листах (у рёбер и ендов); прямые — точно по скату (мастер: запас там не нужен). Металлочерепица — с кратностью шагу волны.
   var CUT_DEF = { metal: { wEff: 1.125, wFull: 1.19, step: 0, base: 0.15, max: 7.15, wave: 0.35, lap: 0.15 }, prof: { wEff: 1.10, wFull: 1.15, step: 0, base: 0, max: 8, wave: 0, lap: 0.20 } };
   var cutCfg = lsGet('krv.cutcfg.v1', {});
   function cutConf(cover) {
@@ -1619,8 +1619,8 @@ body.quick .adv { display: none !important; }
       var edge = function (sx) { var e = cp.filter(function (q) { return Math.abs(q[0] - sx) < 1e-6; }).map(function (q) { return q[1]; }); return e.length ? [Math.min.apply(null, e), Math.max.apply(null, e)] : null; };
       var L0 = edge(sa), L1 = edge(s1), diag = !L0 || !L1 || Math.abs(L0[1] - L1[1]) > 0.02 || Math.abs(L0[0] - L1[0]) > 0.02;
       if (diag) diagN++;
-      var top = t1 + (diag ? 0.10 : 0.05);
-      need = Math.max(need, sheetLen(top - t0, cf)); cols.push([s0, t0, top]);
+      var top = t1 + (diag ? 0.10 : 0);
+      need = Math.max(need, sheetLen(top - t0, cf)); cols.push([s0, t0, top, diag]);
     }
     var joints = [], rows = 1;
     if (need > cf.max + 1e-9) {
@@ -1630,9 +1630,12 @@ body.quick .adv { display: none !important; }
     var rects = [];
     cols.forEach(function (c) {
       var y = c[1], ck = c[0].toFixed(2), om = num(ov[ck] != null && ov[ck] !== '' ? ov[ck] : ov['*']);
+      if (om >= 1 && c[3] && sheetLen(c[2] - y, cf) > om + 1e-9 && c[2] - y - om <= 0.10 + 1e-9) {
+        rects.push({ x: c[0], y: y, len: Math.floor(om * 20 + 1e-9) / 20, ck: ck, own: true }); return; // запас на подрезку срезаем, лишний кусок не нужен
+      }
       if (om >= 1 && sheetLen(c[2] - y, cf) > om + 1e-9) {
         // своя макс. длина у полосы: нижний лист — сколько можно, остальное выше с нахлёстом
-        var L = cf.wave ? Math.floor((om - cf.lap) / cf.wave + 1e-9) * cf.wave + cf.lap : Math.floor(om * 20 + 1e-9) / 20;
+        var L = cf.step > 0 ? Math.floor((om - cf.base) / cf.step + 1e-9) * cf.step + cf.base : Math.floor(om * 20 + 1e-9) / 20;
         if (L - cf.lap > 0.3) {
           while (sheetLen(c[2] - y, cf) > om + 1e-9) { rects.push({ x: c[0], y: y, len: r2(L), ck: ck, own: true }); y += L - cf.lap; }
           rects.push({ x: c[0], y: y, len: sheetLen(c[2] - y, cf), ck: ck, own: true });
@@ -1762,7 +1765,8 @@ body.quick .adv { display: none !important; }
     var full = rs.reduce(function (m, r) { return m + r.len; }, 0) - cf.lap * (rs.length - 1), v = ov[ck] != null ? ov[ck] : '';
     return '<div class="card" data-noprint style="margin:8px 0 0;padding:12px;border:2px solid var(--accent)">' +
       '<b>Лист' + (rs.length > 1 ? 'ы' : '') + ' ' + rs.map(function (r) { return '№' + r.n + ' (' + mLen(r.len) + ' м)'; }).join(' + ') + '</b>' +
-      '<p class="hint" style="margin:4px 0 8px">Полоса целиком — ' + mLen(full) + ' м. Задайте макс. длину листа: нижний лист будет такой длины, остаток — выше, нахлёст ' + fmt(cf.lap * 100, 0) + ' см' + (cf.wave ? ', рез по шагу волны ' + fmt(cf.wave * 100, 0) + ' см' : '') + '.</p>' +
+      '<p class="hint" style="margin:4px 0 8px">Полоса целиком — ' + mLen(full) + ' м. Задайте макс. длину листа: нижний лист будет такой длины, остаток — выше, нахлёст ' + fmt(cf.lap * 100, 0) + ' см' + (cf.step > 0 ? ', рез по шагу волны ' + fmt(cf.step * 100, 0) + ' см' : '') + '.</p>' +
+      (rs.length > 1 && rs[rs.length - 1].len < 1 ? '<p class="hint" style="margin:0 0 8px;color:#c0392b"><b>Верхний кусок ' + mLen(rs[rs.length - 1].len) + ' м — короткий, неудобно ставить.</b> Можно увеличить макс. длину или разделить полосу поровну.</p>' : '') +
       '<label class="field"><span>Макс. длина листа в этой полосе, м</span><input class="inp" id="smax-in" data-smax="' + i + '|' + ck + '" type="text" inputmode="decimal" autocomplete="off" placeholder="' + mLen(cf.max) + '" value="' + esc(v) + '"></label>' +
       '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">' +
       '<button type="button" class="btn small primary" data-act="sheet-ok">Готово</button>' +
@@ -1793,7 +1797,7 @@ body.quick .adv { display: none !important; }
     }).join('');
     var areaWaste = r2(g.area * (1 + Math.max(0, num(P.waste)) / 100));
     box.innerHTML = '<h2>Раскладка листов</h2>' +
-      '<p class="hint" style="margin:0 0 10px">Листы от карниза до конька, по скатам. Длина — по самому длинному месту полосы. Запас: 5 см на прямых листах, 10 см на косых (у рёбер и ендов)' + (cf.step > 0 ? ', длина кратна шагу волны ' + fmt(cf.step * 100, 0) + ' см' : '') + '.</p>' +
+      '<p class="hint" style="margin:0 0 10px">Листы от карниза до конька, по скатам. Длина — по самому длинному месту полосы. Прямые листы — точно по скату, косые (у рёбер и ендов) — +10 см на подрезку' + (cf.step > 0 ? ', длина кратна шагу волны ' + fmt(cf.step * 100, 0) + ' см' : '') + '.</p>' +
       '<div class="grid2" style="margin-bottom:10px">' +
       '<label class="field"><span>Полезная ширина, м</span><input class="inp" data-cut="wEff" type="text" inputmode="decimal" autocomplete="off" value="' + fmt(cf.wEff, 3) + '"></label>' +
       '<label class="field"><span>Полная ширина, м</span><input class="inp" data-cut="wFull" type="text" inputmode="decimal" autocomplete="off" value="' + fmt(cf.wFull, 2) + '"></label>' +
