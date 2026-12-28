@@ -1,5 +1,5 @@
 /* Service worker: приложение работает без интернета после первого открытия. */
-var CACHE = 'krovlya95-31-update';
+var CACHE = 'krovlya95-32-ioshint';
 var FONT_CACHE = 'krovlya95-fonts';
 var ASSETS = ['./', './index.html', './manifest.webmanifest', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 

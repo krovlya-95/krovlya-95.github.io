@@ -942,7 +942,7 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '3.1 от 27.12.2026';
+  var APP_VERSION = '3.2 от 28.12.2026';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyPlanLen() {
@@ -2628,6 +2628,18 @@ body.quick .adv { display: none !important; }
     $('archive').innerHTML = html;
   }
 
+  /* ---------- iPhone: Safari сам не предлагает установку — подсказываем ---------- */
+  function iosInstallHint() {
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    var standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+    if (!ios || standalone || lsGet('krv.iosinst.v1', 0)) return;
+    var b = document.createElement('div'); b.id = 'iosBar'; b.setAttribute('data-noprint', '');
+    b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:61;background:#2c3135;color:#fff;border-radius:16px;padding:14px;box-shadow:0 6px 24px rgba(0,0,0,.25);font-size:15px;line-height:1.4';
+    b.innerHTML = '<b>Установите приложение на iPhone</b><br>Нажмите <b>«Поделиться»</b> (квадрат со стрелкой; в новом Safari — сначала <b>⋯</b>), затем <b>«На экран „Домой“»</b> и <b>«Добавить»</b>.<br><small style="opacity:.8">Сметы из Safari перенесите потом: «Цены» → «Скопировать данные» и в приложении «Восстановить».</small>' +
+      '<div style="text-align:right;margin-top:8px"><button type="button" class="btn small primary" data-act="ios-hide" style="color:#1d2225">Понятно</button></div>';
+    document.body.appendChild(b);
+  }
+
   /* ---------- обновление приложения ---------- */
   // узнаём версию на сайте (мимо кэша) и, если она новее, предлагаем обновить
   function checkUpdate(manual) {
@@ -2710,6 +2722,7 @@ body.quick .adv { display: none !important; }
 
     if (act === 'tab') { showTab(btn.getAttribute('data-tab')); return; }
     if (act === 'upd-check') { checkUpdate(true); return; }
+    if (act === 'ios-hide') { lsSet('krv.iosinst.v1', 1); var ib = $('iosBar'); if (ib) ib.remove(); return; }
     if (act === 'upd-go') { applyUpdate(); return; }
     if (act === 'q-refresh') {
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -2966,6 +2979,7 @@ body.quick .adv { display: none !important; }
     showTab(['object', 'quote', 'prices', 'archive'].indexOf(tab) >= 0 ? tab : 'object');
 
     if (!ARTIFACT && location.protocol !== 'file:') setTimeout(function () { checkUpdate(false); }, 2500);
+    if (!ARTIFACT) setTimeout(iosInstallHint, 1500);
     if (!ARTIFACT && 'serviceWorker' in navigator && location.protocol !== 'file:') {
       navigator.serviceWorker.register('./sw.js').catch(function () { });
     }
