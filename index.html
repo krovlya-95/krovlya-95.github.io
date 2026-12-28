@@ -474,7 +474,8 @@ body.quick .adv { display: none !important; }
           <button type="button" class="btn small" data-act="wclose" id="btnClose">Замкнуть контур</button>
         </div>
         <p class="wstat" id="wallStatus" role="status"></p>
-        <div class="bump stack" id="bumpBox">
+      </div>
+        <div class="bump stack" id="bumpBox" style="margin-top:12px" hidden>
           <b>Выступ или эркер на стене</b>
           <p class="hint" style="margin:0">Вход с фронтоном, «ромбик» с тремя окнами. Приложение само разрежет стену и добавит новые стены.</p>
           <div class="seg c2" role="group" aria-label="Тип">
@@ -491,7 +492,7 @@ body.quick .adv { display: none !important; }
           <p class="hint" id="bump-info" style="margin:0"></p>
           <button type="button" class="btn primary" data-act="bump-add">Добавить на стену</button>
         </div>
-      </div>
+
     </div>
 
     <div class="card adv" id="planCard">
@@ -965,7 +966,7 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '3.3 от 28.12.2026';
+  var APP_VERSION = '3.4 от 28.12.2026';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyPlanLen() {
@@ -2508,10 +2509,19 @@ body.quick .adv { display: none !important; }
   var wallMenu = -1, bumpType = 'rect';
   var TO_DIAG = { R: 'UR', D: 'DR', L: 'DL', U: 'UL' }, TO_STR = { UR: 'R', DR: 'D', DL: 'L', UL: 'U' };
   function fmt3(m) { return String(Math.round(m * 1000) / 1000).replace('.', ','); }
+  // простой дом (вальмовая / двускатная) как 4 стены: так на него тоже можно добавить выступ или эркер
+  function rectWalls(p) {
+    var l = p.length, w = p.width, ws = [{ d: 'R', len: l }, { d: 'D', len: w }, { d: 'L', len: l }, { d: 'U', len: w }];
+    if (p.roofType === 'gable') { ws[1].g = true; ws[3].g = true; }
+    if (p.roofType === 'hip' && num(p.hipAngle) > 0) { ws[1].a = p.hipAngle; ws[3].a = p.hipAngle; }
+    return ws;
+  }
+  function bumpWalls() { return P.roofType === 'plan' ? (P.walls || []) : rectWalls(P); }
   function renderBump() {
     var sel = $('bump-wall'); if (!sel) return;
-    var cur = sel.value, ws = P.walls || [], n = ws.length;
-    sel.innerHTML = ws.map(function (w, i) { return isDiag(w.d) ? '' : '<option value="' + i + '">' + letter(i) + '→' + letter((i + 1) % n) + ' · ' + (wlen(w.len) > 0 ? esc(w.len) + ' м' : '—') + '</option>'; }).join('');
+    var cur = sel.value, ws = bumpWalls(), n = ws.length, simple = P.roofType !== 'plan';
+    var SIDE = ['длина', 'ширина', 'длина', 'ширина'];
+    sel.innerHTML = ws.map(function (w, i) { return isDiag(w.d) ? '' : '<option value="' + i + '">' + letter(i) + '→' + letter((i + 1) % n) + ' · ' + (wlen(w.len) > 0 ? esc(w.len) + ' м' : '—') + (simple ? ' (' + SIDE[i] + (w.g ? ', фронтон' : '') + ')' : '') + '</option>'; }).join('');
     if (cur && sel.querySelector('option[value="' + cur + '"]')) sel.value = cur;
     $('bt-rect').setAttribute('aria-pressed', bumpType === 'rect'); $('bt-bay').setAttribute('aria-pressed', bumpType === 'bay');
     $('bump-gtgl').hidden = bumpType !== 'rect';
@@ -2521,30 +2531,40 @@ body.quick .adv { display: none !important; }
   }
   function diagOf(a, b) { var v = a === 'U' || a === 'D' ? a : b, h = a === 'L' || a === 'R' ? a : b; return v + h; }
   function addBump() {
+    var conv = false, keep = null;
+    if (P.roofType !== 'plan') {
+      // переводим простой дом в «По плану»: те же 4 стены, дальше — как обычно
+      if (!(num(P.length) > 0 && num(P.width) > 0)) { toast('Сначала введите длину и ширину дома'); return; }
+      keep = { roofType: P.roofType, walls: P.walls, wallSlopes: P.wallSlopes };
+      P.walls = rectWalls(P); if (P.roofType === 'hip' && num(P.hipAngle) > 0) P.wallSlopes = true;
+      P.roofType = 'plan'; conv = true;
+    }
+    function undo() { if (keep) { P.roofType = keep.roofType; P.walls = keep.walls; P.wallSlopes = keep.wallSlopes; } }
     var i = num($('bump-wall').value), w = P.walls[i];
-    if (!w || isDiag(w.d)) { toast('Выберите прямую стену'); return; }
+    if (!w || isDiag(w.d)) { undo(); toast('Выберите прямую стену'); return; }
     var tp = tracePoly(P.walls);
-    if (!tp.closed) { toast('Сначала замкните контур дома'); return; }
+    if (!tp.closed) { undo(); toast('Сначала замкните контур дома'); return; }
     var L = wlen(w.len), off = wlen($('bump-off').value) || 0, wd = wlen($('bump-w').value), dp = wlen($('bump-d').value);
-    if (!(wd > 0) || !(dp > 0)) { toast('Введите ширину и вынос'); return; }
-    if (off + wd > L + 1e-6) { toast('Не помещается: стена ' + fmt(L, 2) + ' м'); return; }
-    if (bumpType === 'bay' && wd - 2 * dp < 0.2) { toast('Для эркера вынос должен быть меньше половины ширины'); return; }
+    if (!(wd > 0) || !(dp > 0)) { undo(); toast('Введите ширину и вынос'); return; }
+    if (off + wd > L + 1e-6) { undo(); toast('Не помещается: стена ' + fmt(L, 2) + ' м'); return; }
+    if (bumpType === 'bay' && wd - 2 * dp < 0.2) { undo(); toast('Для эркера вынос должен быть меньше половины ширины'); return; }
     var v = DIRV[w.d], sg = area2(tp.pts) > 0 ? 1 : -1, nx = sg * v[1], ny = -sg * v[0];
     var out = Math.abs(nx) > 0.5 ? (nx > 0 ? 'R' : 'L') : (ny > 0 ? 'D' : 'U'), back = OPP[out], parts = [];
     function wall(d, len, extra) { var o = { d: d, len: len }; if (w.a) o.a = w.a; if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; }); return o; }
-    if (off > 1e-6) parts.push(wall(w.d, m2s(off)));
+    var keepG = w.g ? { g: true } : null; // части фронтонной стены остаются фронтоном
+    if (off > 1e-6) parts.push(wall(w.d, m2s(off), keepG));
     if (bumpType === 'bay') {
       parts.push(wall(diagOf(w.d, out), fmt3(dp * Math.SQRT2)), wall(w.d, m2s(wd - 2 * dp)), wall(diagOf(w.d, back), fmt3(dp * Math.SQRT2)));
     } else {
       parts.push(wall(out, m2s(dp)), wall(w.d, m2s(wd), $('bump-g').checked ? { g: true } : null), wall(back, m2s(dp)));
     }
     var rest = L - off - wd;
-    if (rest > 1e-3) parts.push(wall(w.d, m2s(rest)));
+    if (rest > 1e-3) parts.push(wall(w.d, m2s(rest), keepG));
     var before = P.walls.slice();
     P.walls.splice.apply(P.walls, [i, 1].concat(parts));
-    if (!tracePoly(P.walls).closed) { P.walls = before; toast('Так не получается — проверьте размеры'); renderWalls(); return; }
+    if (!tracePoly(P.walls).closed) { P.walls = before; undo(); toast('Так не получается — проверьте размеры'); renderWalls(); updateObject(); return; }
     wallMenu = -1; renderWalls(); updateObject(); saveDraft();
-    toast((bumpType === 'bay' ? 'Эркер' : 'Выступ') + ' добавлен на стену ' + letter(i));
+    toast((bumpType === 'bay' ? 'Эркер' : 'Выступ') + ' добавлен на стену ' + letter(i) + (conv ? '. Дом переведён в «По плану» — стены можно править' : ''));
   }
   function renderWalls() {
     var ws = P.walls || [], n = ws.length, html = '';
@@ -2627,6 +2647,9 @@ body.quick .adv { display: none !important; }
     $('complexDims').hidden = !complex;
     $('planDims').hidden = !isPlan;
     if (isPlan) wallStatus();
+    var bumpOk = isPlan || P.roofType === 'hip' || P.roofType === 'gable';
+    $('bumpBox').hidden = !bumpOk;
+    if (bumpOk && document.activeElement !== $('bump-wall')) renderBump();
     $('planCard').hidden = complex;
     $('hipAngleBox').hidden = P.roofType !== 'hip' || num(P.ridgeLen) > 0;
     var rlShow = P.roofType === 'hip' || (P.roofType === 'plan' && tracePoly(P.walls).pts.length === 4);
