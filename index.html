@@ -223,6 +223,12 @@ body.quick .adv { display: none !important; }
 @media (max-width: 360px) { .dirs { grid-template-columns: repeat(4, 30px); } .wrow { grid-template-columns: 40px auto 1fr 40px; } }
 
 /* уклон у стены */
+.drawwrap { background: #f3f5f1; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+#drawSvg { width: 100%; aspect-ratio: 1 / 1; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.dedit { border: 2px solid var(--accent); border-radius: 16px; padding: 12px; }
+.dedit .dirs8 { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.dedit .dirs8 button { min-height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 18px; color: inherit; }
+.dedit .dirs8 button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #1d2225; }
 .wmenu { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 6px 52px; }
 .wmenu .btn { min-height: 38px; }
 .wl .gmark { color: var(--accent); margin-left: 2px; }
@@ -466,13 +472,29 @@ body.quick .adv { display: none !important; }
           <button type="button" class="btn small" data-act="wpreset" data-k="t">Т</button>
           <button type="button" class="btn small" data-act="wpreset" data-k="p">П</button>
         </div>
+        <div class="seg c2" role="group" aria-label="Как вводить стены">
+          <button type="button" data-act="wview" data-val="draw" id="wv-draw">✏ Чертёж</button>
+          <button type="button" data-act="wview" data-val="list" id="wv-list">☰ Списком</button>
+        </div>
+        <div id="drawBox" class="stack">
+          <p class="hint" style="margin:0">Ведите пальцем — от последней точки пойдёт стена: ровно или под 45°, длина с шагом 0,5 м. <b>Нажмите на стену</b> — точный размер, направление, фронтон. Доведите до зелёной точки <b>A</b> — контур замкнётся.</p>
+          <div class="drawwrap"><svg id="drawSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Чертёж стен дома"></svg></div>
+          <div class="row-btns">
+            <button type="button" class="btn small" data-act="d-undo">↶ Отменить</button>
+            <button type="button" class="btn small" data-act="wclose">Замкнуть</button>
+            <button type="button" class="btn small" data-act="d-clear">Очистить</button>
+          </div>
+          <div id="drawEdit"></div>
+        </div>
+        <div id="listBox" class="stack">
         <p class="note">Обойдите дом по наружным стенам от угла <b>A</b>: для каждой стены — направление и длина. Метры (17,64) или сантиметры (1764). Углы прямые, для эркера — стены под 45°. Кнопка <b>⋯</b> у стены: под 45°, фронтон, вставить стену, удалить.</p>
-        <div class="tgl adv"><label for="f-wallSlopes">Разные уклоны по стенам<small>Например, вальмы круче основных скатов</small></label><span class="sw"><input type="checkbox" id="f-wallSlopes" data-f="wallSlopes"><i></i></span></div>
         <div id="walls" class="walls"></div>
         <div class="row-btns">
           <button type="button" class="btn small" data-act="wadd">+ Стена</button>
           <button type="button" class="btn small" data-act="wclose" id="btnClose">Замкнуть контур</button>
         </div>
+        </div>
+        <div class="tgl adv"><label for="f-wallSlopes">Разные уклоны по стенам<small>Например, вальмы круче основных скатов</small></label><span class="sw"><input type="checkbox" id="f-wallSlopes" data-f="wallSlopes"><i></i></span></div>
         <p class="wstat" id="wallStatus" role="status"></p>
       </div>
         <div class="bump stack" id="bumpBox" style="margin-top:12px" hidden>
@@ -662,6 +684,7 @@ body.quick .adv { display: none !important; }
           <li><b>Вальмовая</b> — четыре ската: два больших и два треугольных на торцах. Дом — прямоугольник, вводите длину и ширину.</li>
           <li><b>Односкатная</b> — один скат, высокая сторона сзади.</li>
           <li><b>По плану</b> — дом любой формы: Г, Т, П, с выступами и эркерами. Вы обходите дом по стенам, приложение само строит скаты, рёбра и ендовы.</li>
+          <li><b>✏ Чертёж</b> (в «По плану»): ведите пальцем от зелёной точки A — стена ляжет ровно или под 45°, длина с шагом 0,5 м. Нажмите на стену — впишите точную длину, смените направление, фронтон, «Разделить», «Удалить». Если после правки контур разомкнулся — кнопка «Подогнать стену» исправит противоположную. Доведите линию до точки A — контур замкнётся. «☰ Списком» — прежний ввод цифрами, это те же стены.</li>
           <li><b>Выступ с фронтоном</b> (вход) и <b>эркер-«ромбик»</b>: блок «Выступ или эркер на стене» под стенами — выберите стену, отступ от её начала, ширину и вынос. Стена разрежется сама. Эркер — боковые стены под 45°.</li>
           <li>Кнопка <b>⋯</b> у стены: «Под 45°» (косая стена), «Фронтон» (над стеной треугольник, ската нет — считается ветровая планка), «Стена после» (вставить в середину), «Удалить».</li>
         </ul>
@@ -966,7 +989,7 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '3.4 от 28.12.2026';
+  var APP_VERSION = '3.5 от 28.12.2026';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyPlanLen() {
@@ -2582,6 +2605,7 @@ body.quick .adv { display: none !important; }
     });
     $('walls').innerHTML = html;
     renderBump();
+    renderDraw();
     if (P.wallSlopes) {
       var rows = $('walls').querySelectorAll('.wrow');
       ws.forEach(function (w, i) {
@@ -2604,6 +2628,148 @@ body.quick .adv { display: none !important; }
     el.textContent = txt; el.className = 'wstat ' + (ok ? 'ok' : 'bad');
     $('btnClose').hidden = ok || !(tp.err === 'open' && P.walls && P.walls.length >= 2);
   }
+  /* ---------- чертёж стен пальцем ---------- */
+  var wView = lsGet('krv.wview.v1', 'draw'), dSel = -1, dDrag = null, dVB = null;
+  var OCT = ['R', 'DR', 'D', 'DL', 'L', 'UL', 'U', 'UR'];
+  function wallPts(ws) {
+    var p = [0, 0], pts = [[0, 0]];
+    ws.forEach(function (w) { var v = DIRV[w.d] || [1, 0], L = wlen(w.len) || 0; p = [p[0] + v[0] * L, p[1] + v[1] * L]; pts.push(p); });
+    return pts;
+  }
+  function drawView(pts) {
+    var xs = pts.map(function (q) { return q[0]; }), ys = pts.map(function (q) { return q[1]; });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    var sp = Math.max(x1 - x0, y1 - y0) + 8; if (sp < 14) sp = 14;
+    return { x: (x0 + x1) / 2 - sp / 2, y: (y0 + y1) / 2 - sp / 2, s: sp };
+  }
+  function snapSeg(from, to) {
+    var v = [to[0] - from[0], to[1] - from[1]], k = Math.round(Math.atan2(v[1], v[0]) / (Math.PI / 4));
+    var d = OCT[((k % 8) + 8) % 8], u = DIRV[d], L = Math.round((v[0] * u[0] + v[1] * u[1]) * 2) / 2;
+    return { d: d, L: L, end: [from[0] + u[0] * L, from[1] + u[1] * L] };
+  }
+  function renderDraw() {
+    var box = $('drawBox'); if (!box) return;
+    box.hidden = wView !== 'draw'; $('listBox').hidden = wView === 'draw';
+    $('wv-draw').setAttribute('aria-pressed', wView === 'draw'); $('wv-list').setAttribute('aria-pressed', wView !== 'draw');
+    if (wView !== 'draw') return;
+    if (dSel >= (P.walls || []).length) dSel = -1;
+    drawSvg(null); renderDrawEdit();
+  }
+  function drawSvg(prev) {
+    var svg = $('drawSvg'); if (!svg || wView !== 'draw') return;
+    var ws = P.walls || [], n = ws.length, pts = wallPts(ws);
+    if (!dDrag || !dVB) dVB = drawView(prev ? pts.concat([prev.end]) : pts);
+    var vb = dVB, u = vb.s / 340, o = '';
+    svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.s + ' ' + vb.s);
+    for (var gx = Math.floor(vb.x); gx <= vb.x + vb.s; gx++) o += '<path d="M' + gx + ' ' + vb.y + 'V' + (vb.y + vb.s) + '" stroke="' + (gx % 5 ? '#dfe4dc' : '#c3cbc0') + '" stroke-width="' + (u * (gx % 5 ? 0.8 : 1.4)) + '"/>';
+    for (var gy = Math.floor(vb.y); gy <= vb.y + vb.s; gy++) o += '<path d="M' + vb.x + ' ' + gy + 'H' + (vb.x + vb.s) + '" stroke="' + (gy % 5 ? '#dfe4dc' : '#c3cbc0') + '" stroke-width="' + (u * (gy % 5 ? 0.8 : 1.4)) + '"/>';
+    var tp = tracePoly(ws);
+    if (tp.closed) o += '<polygon points="' + pts.slice(0, -1).map(function (q) { return q.join(','); }).join(' ') + '" fill="#f2b705" fill-opacity=".14"/>';
+    var area = tp.closed ? area2(pts.slice(0, -1)) : 0, sg = area >= 0 ? 1 : -1;
+    ws.forEach(function (w, i) {
+      var a = pts[i], b = pts[i + 1], L = wlen(w.len) || 0;
+      o += '<path d="M' + a[0] + ' ' + a[1] + 'L' + b[0] + ' ' + b[1] + '" stroke="' + (i === dSel ? '#f2b705' : (w.g ? '#c0392b' : '#2c3135')) + '" stroke-width="' + (u * (i === dSel ? 7 : 4.5)) + '" stroke-linecap="round"' + (w.g ? ' stroke-dasharray="' + u * 10 + ' ' + u * 6 + '"' : '') + '/>';
+      if (L > 0) {
+        var v = DIRV[w.d] || [1, 0], nx = sg * v[1], ny = -sg * v[0], mx = (a[0] + b[0]) / 2 + nx * u * 16, my = (a[1] + b[1]) / 2 + ny * u * 16;
+        o += '<text x="' + mx + '" y="' + my + '" font-size="' + u * 13 + '" text-anchor="middle" dominant-baseline="middle" font-weight="700" fill="#2c3135" stroke="#f3f5f1" stroke-width="' + u * 4 + '" paint-order="stroke">' + fmt(L, 2) + (w.g ? ' △' : '') + '</text>';
+      }
+    });
+    pts.forEach(function (q, i) {
+      if (i === n && tp.closed) return;
+      var st = i === 0;
+      o += '<circle cx="' + q[0] + '" cy="' + q[1] + '" r="' + u * (st ? 9 : (i === n ? 7 : 4.5)) + '" fill="' + (st ? '#2e9e5b' : (i === n ? '#f2b705' : '#2c3135')) + '" stroke="#fff" stroke-width="' + u * 2 + '"/>';
+      if (i < n || st) o += '<text x="' + (q[0] + u * 11) + '" y="' + (q[1] - u * 11) + '" font-size="' + u * 12 + '" font-weight="700" fill="' + (st ? '#2e9e5b' : '#5b6470') + '">' + letter(i % Math.max(n, 1)) + '</text>';
+    });
+    if (prev && prev.L >= 0.5) {
+      var lp = pts[n];
+      o += '<path d="M' + lp[0] + ' ' + lp[1] + 'L' + prev.end[0] + ' ' + prev.end[1] + '" stroke="#f2b705" stroke-width="' + u * 5 + '" stroke-dasharray="' + u * 8 + ' ' + u * 5 + '" stroke-linecap="round"/>';
+      o += '<text x="' + prev.end[0] + '" y="' + (prev.end[1] - u * 20) + '" font-size="' + u * 18 + '" text-anchor="middle" font-weight="800" fill="#1d2225" stroke="#fff" stroke-width="' + u * 5 + '" paint-order="stroke">' + fmt(prev.L, 1) + ' м ' + ARROW[prev.d] + '</text>';
+      if (n >= 3 && Math.hypot(prev.end[0], prev.end[1]) < 0.8) o += '<circle cx="0" cy="0" r="' + u * 16 + '" fill="none" stroke="#2e9e5b" stroke-width="' + u * 3 + '"/>';
+    }
+    if (!n && !prev) o += '<text x="' + (vb.x + vb.s / 2) + '" y="' + (vb.y + vb.s * 0.38) + '" font-size="' + u * 14 + '" text-anchor="middle" fill="#5b6470">Ведите пальцем от зелёной точки A</text>';
+    svg.innerHTML = o;
+  }
+  function renderDrawEdit() {
+    var box = $('drawEdit'); if (!box) return;
+    var ws = P.walls || [], n = ws.length, w = ws[dSel];
+    if (!w) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div class="dedit stack"><b>Стена ' + letter(dSel) + '→' + letter((dSel + 1) % n) + '</b>' +
+      '<label class="field"><span>Длина, м</span><input class="inp" id="d-len" data-wall="' + dSel + '" type="text" inputmode="decimal" autocomplete="off" value="' + esc(w.len) + '"></label>' +
+      '<div class="dirs8" role="group" aria-label="Направление">' + ['UL', 'U', 'UR', 'R', 'DR', 'D', 'DL', 'L'].map(function (d) {
+        return '<button type="button" data-act="wdir" data-i="' + dSel + '" data-d="' + d + '" aria-pressed="' + (w.d === d) + '" aria-label="' + DIRNAME[d] + '">' + ARROW[d] + '</button>'; }).join('') + '</div>' +
+      '<div class="row-btns">' +
+      '<button type="button" class="btn small" data-act="wgable" data-i="' + dSel + '" aria-pressed="' + !!w.g + '">△ Фронтон' + (w.g ? ' ✓' : '') + '</button>' +
+      '<button type="button" class="btn small" data-act="d-split" data-i="' + dSel + '">✂ Разделить</button>' +
+      '<button type="button" class="btn small danger" data-act="d-del" data-i="' + dSel + '">× Удалить</button>' +
+      '<button type="button" class="btn small primary" data-act="d-done">Готово</button></div>' + fitHint() + '</div>';
+  }
+  // контур разомкнулся после правки длины — предложить подогнать параллельную стену
+  function fitCand() {
+    var ws = P.walls || [], tp = tracePoly(ws);
+    if (tp.closed || !tp.gap || ws.length < 3) return null;
+    var g = tp.gap, gl = Math.hypot(g[0], g[1]); if (gl < 0.004 || gl > 5) return null;
+    var sel = ws[dSel], best = null;
+    ws.forEach(function (w, i) {
+      if (i === dSel) return;
+      var v = DIRV[w.d], L = wlen(w.len) || 0; if (!v || !(L > 0)) return;
+      if (Math.abs(v[0] * g[1] - v[1] * g[0]) > 1e-6) return;
+      var nl = L - (g[0] * v[0] + g[1] * v[1]); if (nl < 0.3) return;
+      var sc = (sel && OPP[sel.d] === w.d ? 1000 : 0) + L;
+      if (!best || sc > best.sc) best = { i: i, from: L, to: Math.round(nl * 1000) / 1000, sc: sc };
+    });
+    return best;
+  }
+  function fitHint() {
+    var c = fitCand(); if (!c) return '';
+    var n = P.walls.length;
+    return '<button type="button" class="btn small" id="d-fit" data-act="d-fit" data-i="' + c.i + '" data-to="' + c.to + '">⇄ Подогнать стену ' + letter(c.i) + '→' + letter((c.i + 1) % n) + ': ' + fmt(c.from, 2) + ' → ' + fmt(c.to, 2) + ' м</button>';
+  }
+  function drawEvents() {
+    var svg = $('drawSvg'); if (!svg || svg._on) return; svg._on = 1;
+    function pt(e) { var r = svg.getBoundingClientRect(), vb = dVB || drawView([[0, 0]]); return [vb.x + (e.clientX - r.left) / r.width * vb.s, vb.y + (e.clientY - r.top) / r.height * vb.s]; }
+    svg.addEventListener('pointerdown', function (e) {
+      if (wView !== 'draw') return;
+      e.preventDefault(); try { svg.setPointerCapture(e.pointerId); } catch (er) { }
+      if (!dVB) dVB = drawView(wallPts(P.walls || []));
+      dDrag = { sx: e.clientX, sy: e.clientY, moved: false, snap: null };
+    });
+    svg.addEventListener('pointermove', function (e) {
+      if (!dDrag) return;
+      if (!dDrag.moved && Math.hypot(e.clientX - dDrag.sx, e.clientY - dDrag.sy) < 10) return;
+      dDrag.moved = true;
+      var pts = wallPts(P.walls || []);
+      dDrag.snap = snapSeg(pts[pts.length - 1], pt(e));
+      drawSvg(dDrag.snap);
+    });
+    function end(e) {
+      if (!dDrag) return;
+      var dg = dDrag; dDrag = null;
+      if (!P.walls) P.walls = [];
+      var ws = P.walls, n = ws.length, pts = wallPts(ws);
+      if (!dg.moved) {
+        // нажатие: выбрать ближайшую стену
+        var q = pt(e), r = svg.getBoundingClientRect(), tol = 22 / r.width * dVB.s, best = -1, bd = 1e9;
+        ws.forEach(function (w, i) {
+          var a = pts[i], b = pts[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2)) : 0;
+          var dd = Math.hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dy * t); if (dd < bd) { bd = dd; best = i; }
+        });
+        dSel = bd < tol && dSel !== best ? best : -1;
+        renderDraw();
+        if (dSel >= 0) { var de = $('drawEdit'); if (de && de.scrollIntoView) try { de.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (er) { } }
+        return;
+      }
+      var sn = dg.snap;
+      if (sn && sn.L >= 0.5) {
+        if (n >= 3 && Math.hypot(sn.end[0], sn.end[1]) < 0.8) { closeWalls(); toast('Контур замкнут'); }
+        else ws.push({ d: sn.d, len: m2s(sn.L) });
+        dSel = -1; dVB = null;
+        renderWalls(); updateObject(); saveDraft();
+      } else drawSvg(null);
+    }
+    svg.addEventListener('pointerup', end);
+    svg.addEventListener('pointercancel', function () { dDrag = null; drawSvg(null); });
+  }
+
   function closeWalls() {
     var tp = tracePoly(P.walls), gx = tp.gap[0], gy = tp.gap[1];
     var Hw = Math.abs(gx) > 0.004 ? { d: gx > 0 ? 'L' : 'R', len: m2s(Math.abs(gx)) } : null;
@@ -2623,7 +2789,7 @@ body.quick .adv { display: none !important; }
     ['manualLen', 'insulOn', 'drainOn', 'soffitOn', 'laborOn', 'wallSlopes'].forEach(function (f) { var el = $('f-' + f); if (el) el.checked = !!P[f]; });
     renderRects();
     if (!P.walls) P.walls = preset('g');
-    renderWalls();
+    renderWalls(); drawEvents();
   }
 
   function renderRects() {
@@ -3007,6 +3173,18 @@ body.quick .adv { display: none !important; }
     }
     if (act === 'wpreset') { P.walls = preset(btn.getAttribute('data-k')); renderWalls(); updateObject(); saveDraft(); return; }
     if (act === 'wdir') { P.walls[num(btn.getAttribute('data-i'))].d = btn.getAttribute('data-d'); renderWalls(); updateObject(); saveDraft(); return; }
+    if (act === 'wview') { wView = btn.getAttribute('data-val'); lsSet('krv.wview.v1', wView); dSel = -1; dVB = null; renderWalls(); drawEvents(); return; }
+    if (act === 'd-done') { dSel = -1; renderDraw(); return; }
+    if (act === 'd-fit') { P.walls[num(btn.getAttribute('data-i'))].len = fmt3(num(btn.getAttribute('data-to'))); renderWalls(); updateObject(); saveDraft(); toast(tracePoly(P.walls).closed ? 'Контур замкнут' : 'Проверьте стены'); return; }
+    if (act === 'd-del') { P.walls.splice(num(btn.getAttribute('data-i')), 1); dSel = -1; dVB = null; renderWalls(); updateObject(); saveDraft(); return; }
+    if (act === 'd-split') {
+      var si2 = num(btn.getAttribute('data-i')), sw2 = P.walls[si2], half = (wlen(sw2.len) || 0) / 2;
+      if (!(half > 0)) { toast('Сначала задайте длину'); return; }
+      var h1 = Object.assign({}, sw2, { len: fmt3(half) }), h2 = Object.assign({}, sw2, { len: fmt3(half) });
+      P.walls.splice(si2, 1, h1, h2); dSel = si2; renderWalls(); updateObject(); saveDraft(); toast('Стена разделена пополам — поправьте длины'); return;
+    }
+    if (act === 'd-undo') { if (P.walls && P.walls.length) { P.walls.pop(); dSel = -1; dVB = null; renderWalls(); updateObject(); saveDraft(); } return; }
+    if (act === 'd-clear') { if (!armed(btn, 'Стереть чертёж? Ещё раз')) return; P.walls = []; dSel = -1; dVB = null; renderWalls(); updateObject(); saveDraft(); return; }
     if (act === 'wdel') { P.walls.splice(num(btn.getAttribute('data-i')), 1); wallMenu = -1; renderWalls(); updateObject(); saveDraft(); return; }
     if (act === 'wmenu') { var mi = num(btn.getAttribute('data-i')); wallMenu = wallMenu === mi ? -1 : mi; renderWalls(); return; }
     if (act === 'wdiag') { var wd0 = P.walls[num(btn.getAttribute('data-i'))]; wd0.d = isDiag(wd0.d) ? TO_STR[wd0.d] : TO_DIAG[wd0.d]; renderWalls(); updateObject(); saveDraft(); return; }
@@ -3154,7 +3332,7 @@ body.quick .adv { display: none !important; }
     var wsl = el.getAttribute('data-wslope');
     if (wsl != null) { P.walls[num(wsl)].a = el.value; saveDraft(); updateObject(); return; }
     var wi = el.getAttribute('data-wall');
-    if (wi != null) { P.walls[num(wi)].len = el.value; saveDraft(); updateObject(); renderBump(); return; }
+    if (wi != null) { P.walls[num(wi)].len = el.value; saveDraft(); updateObject(); renderBump(); dVB = null; drawSvg(null); var fb = $('d-fit'), de = document.querySelector('#drawEdit .dedit'); if (de) { if (fb) fb.remove(); var hh = fitHint(); if (hh) de.insertAdjacentHTML('beforeend', hh); } return; }
     var ri = el.getAttribute('data-rect');
     if (ri != null) { P.rects[num(ri)][el.getAttribute('data-k')] = el.value; saveDraft(); updateObject(); return; }
     var q = el.getAttribute('data-q');
