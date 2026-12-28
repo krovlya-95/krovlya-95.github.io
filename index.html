@@ -223,6 +223,10 @@ body.quick .adv { display: none !important; }
 @media (max-width: 360px) { .dirs { grid-template-columns: repeat(4, 30px); } .wrow { grid-template-columns: 40px auto 1fr 40px; } }
 
 /* уклон у стены */
+.wmenu { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 6px 52px; }
+.wmenu .btn { min-height: 38px; }
+.wl .gmark { color: var(--accent); margin-left: 2px; }
+.bump { border: 1px dashed var(--line); border-radius: 14px; padding: 12px; }
 .wsl { display: grid; grid-template-columns: 1fr 96px; grid-gap: 8px; align-items: center; margin: -2px 0 4px 52px; font-size: 13px; color: var(--muted); }
 .wsl .inp { min-height: 38px; padding: 6px 10px; font-size: 16px; }
 
@@ -462,7 +466,7 @@ body.quick .adv { display: none !important; }
           <button type="button" class="btn small" data-act="wpreset" data-k="t">Т</button>
           <button type="button" class="btn small" data-act="wpreset" data-k="p">П</button>
         </div>
-        <p class="note">Обойдите дом по наружным стенам от угла <b>A</b>: для каждой стены — направление и длина. Метры (17,64) или сантиметры (1764). Углы — прямые.</p>
+        <p class="note">Обойдите дом по наружным стенам от угла <b>A</b>: для каждой стены — направление и длина. Метры (17,64) или сантиметры (1764). Углы прямые, для эркера — стены под 45°. Кнопка <b>⋯</b> у стены: под 45°, фронтон, вставить стену, удалить.</p>
         <div class="tgl adv"><label for="f-wallSlopes">Разные уклоны по стенам<small>Например, вальмы круче основных скатов</small></label><span class="sw"><input type="checkbox" id="f-wallSlopes" data-f="wallSlopes"><i></i></span></div>
         <div id="walls" class="walls"></div>
         <div class="row-btns">
@@ -470,6 +474,23 @@ body.quick .adv { display: none !important; }
           <button type="button" class="btn small" data-act="wclose" id="btnClose">Замкнуть контур</button>
         </div>
         <p class="wstat" id="wallStatus" role="status"></p>
+        <div class="bump stack" id="bumpBox">
+          <b>Выступ или эркер на стене</b>
+          <p class="hint" style="margin:0">Вход с фронтоном, «ромбик» с тремя окнами. Приложение само разрежет стену и добавит новые стены.</p>
+          <div class="seg c2" role="group" aria-label="Тип">
+            <button type="button" data-act="bump-type" data-val="rect" id="bt-rect">Выступ ▭</button>
+            <button type="button" data-act="bump-type" data-val="bay" id="bt-bay">Эркер ⬠ (45°)</button>
+          </div>
+          <div class="grid2">
+            <label class="field"><span>На стене</span><select class="inp" id="bump-wall"></select></label>
+            <label class="field"><span>Отступ от начала стены, м</span><input class="inp" id="bump-off" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+            <label class="field"><span>Ширина у стены, м</span><input class="inp" id="bump-w" type="text" inputmode="decimal" autocomplete="off"></label>
+            <label class="field"><span>Вынос от стены, м</span><input class="inp" id="bump-d" type="text" inputmode="decimal" autocomplete="off"></label>
+          </div>
+          <div class="tgl" id="bump-gtgl"><label for="bump-g">Фронтон спереди<small>Двускатная крыша над выступом, спереди треугольная стена</small></label><span class="sw"><input type="checkbox" id="bump-g" checked><i></i></span></div>
+          <p class="hint" id="bump-info" style="margin:0"></p>
+          <button type="button" class="btn primary" data-act="bump-add">Добавить на стену</button>
+        </div>
       </div>
     </div>
 
@@ -639,7 +660,9 @@ body.quick .adv { display: none !important; }
           <li><b>Двускатная</b> — два ската и два фронтона (треугольные стены по торцам).</li>
           <li><b>Вальмовая</b> — четыре ската: два больших и два треугольных на торцах. Дом — прямоугольник, вводите длину и ширину.</li>
           <li><b>Односкатная</b> — один скат, высокая сторона сзади.</li>
-          <li><b>По плану</b> — дом любой формы с прямыми углами: Г, Т, П и т.д. Вы обходите дом по стенам, приложение само строит скаты, рёбра и ендовы.</li>
+          <li><b>По плану</b> — дом любой формы: Г, Т, П, с выступами и эркерами. Вы обходите дом по стенам, приложение само строит скаты, рёбра и ендовы.</li>
+          <li><b>Выступ с фронтоном</b> (вход) и <b>эркер-«ромбик»</b>: блок «Выступ или эркер на стене» под стенами — выберите стену, отступ от её начала, ширину и вынос. Стена разрежется сама. Эркер — боковые стены под 45°.</li>
+          <li>Кнопка <b>⋯</b> у стены: «Под 45°» (косая стена), «Фронтон» (над стеной треугольник, ската нет — считается ветровая планка), «Стена после» (вставить в середину), «Удалить».</li>
         </ul>
         <p><b>Вальмовая или По плану?</b> Крыша одна и та же — вальмовая со всех сторон. Разница в том, как вводить дом:</p>
         <ul>
@@ -942,7 +965,7 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '3.2 от 28.12.2026';
+  var APP_VERSION = '3.3 от 28.12.2026';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyPlanLen() {
@@ -963,12 +986,14 @@ body.quick .adv { display: none !important; }
   var catTimer = null;
   function saveCatalog() { clearTimeout(catTimer); catTimer = setTimeout(function () { lsSet(KEY.cat, catalog); }, 250); }
 
-  /* ---------- контур дома по точкам (стены под прямым углом) ---------- */
-  var DIRV = { R: [1, 0], D: [0, 1], L: [-1, 0], U: [0, -1] };
-  var OPP = { R: 'L', L: 'R', U: 'D', D: 'U' };
-  var TURN = { R: 'D', D: 'L', L: 'U', U: 'R' };
-  var ARROW = { L: '←', U: '↑', D: '↓', R: '→' };
-  var DIRNAME = { L: 'влево', U: 'вверх', D: 'вниз', R: 'вправо' };
+  /* ---------- контур дома по точкам (стены под прямым углом и под 45° — эркер) ---------- */
+  var S2 = Math.SQRT1_2;
+  var DIRV = { R: [1, 0], D: [0, 1], L: [-1, 0], U: [0, -1], UR: [S2, -S2], DR: [S2, S2], DL: [-S2, S2], UL: [-S2, -S2] };
+  var OPP = { R: 'L', L: 'R', U: 'D', D: 'U', UR: 'DL', DL: 'UR', DR: 'UL', UL: 'DR' };
+  var TURN = { R: 'D', D: 'L', L: 'U', U: 'R', UR: 'DR', DR: 'DL', DL: 'UL', UL: 'UR' };
+  var ARROW = { L: '←', U: '↑', D: '↓', R: '→', UL: '↖', UR: '↗', DL: '↙', DR: '↘' };
+  var DIRNAME = { L: 'влево', U: 'вверх', D: 'вниз', R: 'вправо', UL: 'влево-вверх', UR: 'вправо-вверх', DL: 'влево-вниз', DR: 'вправо-вниз' };
+  function isDiag(d) { return d && d.length === 2; }
   var PRESETS = {
     rect: [['R', '12'], ['D', '9'], ['L', '12'], ['U', '9']],
     g: [['R', '17,64'], ['D', '28,52'], ['L', '7,28'], ['U', '11,89'], ['L', '10,36'], ['U', '16,63']],
@@ -982,7 +1007,7 @@ body.quick .adv { display: none !important; }
   function m2s(m) { return String(Math.round(m * 100) / 100).replace('.', ','); }
 
   function area2(poly) { var s = 0; for (var i = 0; i < poly.length; i++) { var a = poly[i], b = poly[(i + 1) % poly.length]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; }
-  function perim(poly) { var s = 0; for (var i = 0; i < poly.length; i++) { var a = poly[i], b = poly[(i + 1) % poly.length]; s += Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]); } return s; }
+  function perim(poly) { var s = 0; for (var i = 0; i < poly.length; i++) { var a = poly[i], b = poly[(i + 1) % poly.length]; s += Math.hypot(b[0] - a[0], b[1] - a[1]); } return s; }
   function pip(q, poly) {
     var inside = false;
     for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -990,6 +1015,41 @@ body.quick .adv { display: none !important; }
       if ((a[1] > q[1]) !== (b[1] > q[1]) && q[0] < (b[0] - a[0]) * (q[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
     }
     return inside;
+  }
+  // внутри или на границе
+  function pipTol(q, poly) {
+    for (var i = 0; i < poly.length; i++) {
+      var a = poly[i], b = poly[(i + 1) % poly.length], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy;
+      if (L2 < 1e-18) continue;
+      var t = ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2;
+      if (t < -1e-9 || t > 1 + 1e-9) continue;
+      if (Math.abs((q[0] - a[0]) * dy - (q[1] - a[1]) * dx) / Math.sqrt(L2) < 1e-7) return true;
+    }
+    return pip(q, poly);
+  }
+  // отрезки пересекаются или касаются
+  function segCross(p1, p2, q1, q2) {
+    function o(a, b, c) { var v = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]); return Math.abs(v) < 1e-9 ? 0 : (v > 0 ? 1 : -1); }
+    function on(a, b, c) { return Math.min(a[0], b[0]) - 1e-9 <= c[0] && c[0] <= Math.max(a[0], b[0]) + 1e-9 && Math.min(a[1], b[1]) - 1e-9 <= c[1] && c[1] <= Math.max(a[1], b[1]) + 1e-9; }
+    var o1 = o(p1, p2, q1), o2 = o(p1, p2, q2), o3 = o(q1, q2, p1), o4 = o(q1, q2, p2);
+    if (o1 !== o2 && o3 !== o4) return true;
+    return (o1 === 0 && on(p1, p2, q1)) || (o2 === 0 && on(p1, p2, q2)) || (o3 === 0 && on(q1, q2, p1)) || (o4 === 0 && on(q1, q2, p2));
+  }
+  function hull(pts) {
+    var P2 = pts.slice().sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }), lo = [], up = [];
+    function cr(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+    P2.forEach(function (q) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], q) <= 1e-12) lo.pop(); lo.push(q); });
+    P2.slice().reverse().forEach(function (q) { while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], q) <= 1e-12) up.pop(); up.push(q); });
+    return lo.slice(0, -1).concat(up.slice(0, -1));
+  }
+  function isConvex(poly) {
+    var n = poly.length, sg = 0;
+    for (var i = 0; i < n; i++) {
+      var a = poly[i], b = poly[(i + 1) % n], c = poly[(i + 2) % n], v = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+      if (Math.abs(v) < 1e-10) continue;
+      if (!sg) sg = v > 0 ? 1 : -1; else if ((v > 0 ? 1 : -1) !== sg) return false;
+    }
+    return true;
   }
   function cen2(poly) { var x = 0, y = 0; poly.forEach(function (q) { x += q[0]; y += q[1]; }); return [x / poly.length, y / poly.length]; }
 
@@ -1000,7 +1060,7 @@ body.quick .adv { display: none !important; }
       var L = wlen(w.len);
       if (!(L > 0) || !DIRV[w.d]) return;
       var last = segs[segs.length - 1];
-      if (last && last.d === w.d) last.L += L; else segs.push({ d: w.d, L: L, r: i, ang: num(w.a) });
+      if (last && last.d === w.d) { last.L += L; last.g = last.g || !!w.g; } else segs.push({ d: w.d, L: L, r: i, ang: num(w.a), g: !!w.g });
     });
     var x = 0, y = 0, pts = [[0, 0]];
     segs.forEach(function (s) { x += DIRV[s.d][0] * s.L; y += DIRV[s.d][1] * s.L; pts.push([x, y]); });
@@ -1012,25 +1072,23 @@ body.quick .adv { display: none !important; }
     var labels = segs.map(function (s) { return letter(s.r); });
     var f = segs[0].d, l = segs[segs.length - 1].d;
     if (f === OPP[l]) { res.err = 'Последняя и первая стены идут навстречу друг другу.'; return res; }
-    var slopes = segs.map(function (s) { return s.ang; });
-    if (f === l) { pts.shift(); labels.shift(); slopes.shift(); }
+    var slopes = segs.map(function (s) { return s.ang; }), gables = segs.map(function (s) { return s.g; });
+    if (f === l) { pts.shift(); labels.shift(); slopes.shift(); gables.shift(); if (segs[0].g) gables[gables.length - 1] = true; }
     var n = pts.length;
     for (var a = 0; a < n; a++) for (var b = a + 2; b < n; b++) {
       if (a === 0 && b === n - 1) continue;
-      var p1 = pts[a], p2 = pts[(a + 1) % n], q1 = pts[b], q2 = pts[(b + 1) % n];
-      if (Math.max(p1[0], p2[0]) >= Math.min(q1[0], q2[0]) - 1e-6 && Math.max(q1[0], q2[0]) >= Math.min(p1[0], p2[0]) - 1e-6 &&
-          Math.max(p1[1], p2[1]) >= Math.min(q1[1], q2[1]) - 1e-6 && Math.max(q1[1], q2[1]) >= Math.min(p1[1], p2[1]) - 1e-6) {
+      if (segCross(pts[a], pts[(a + 1) % n], pts[b], pts[(b + 1) % n])) {
         res.err = 'Стены пересекаются (' + labels[a] + ' и ' + labels[b] + '). Проверьте длины и направления.'; return res;
       }
     }
-    res.pts = pts; res.labels = labels; res.slopes = slopes; res.closed = true;
+    res.pts = pts; res.labels = labels; res.slopes = slopes; res.gables = gables; res.closed = true;
     return res;
   }
 
   function outNormals(pts) {
     var n = pts.length;
     return pts.map(function (a, i) {
-      var b = pts[(i + 1) % n], L = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]) || 1;
+      var b = pts[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
       var d = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], nn = [d[1], -d[0]];
       var m = [(a[0] + b[0]) / 2 + nn[0] * 1e-3, (a[1] + b[1]) / 2 + nn[1] * 1e-3];
       return pip(m, pts) ? [-nn[0], -nn[1]] : nn;
@@ -1038,13 +1096,12 @@ body.quick .adv { display: none !important; }
   }
   function offsetPoly(pts, outs, dist) {
     var n = pts.length;
+    // вершина — пересечение двух соседних стен, сдвинутых наружу на dist (любой угол)
     return pts.map(function (v, i) {
-      var e1 = (i - 1 + n) % n, e2 = i, x, y;
-      [e1, e2].forEach(function (e) {
-        var a = pts[e], b = pts[(e + 1) % n];
-        if (Math.abs(a[1] - b[1]) < 1e-9) y = a[1] + outs[e][1] * dist; else x = a[0] + outs[e][0] * dist;
-      });
-      return [x, y];
+      var e1 = (i - 1 + n) % n, n1 = outs[e1], n2 = outs[i];
+      var c1 = n1[0] * pts[e1][0] + n1[1] * pts[e1][1] + dist, c2 = n2[0] * v[0] + n2[1] * v[1] + dist, det = n1[0] * n2[1] - n1[1] * n2[0];
+      if (Math.abs(det) < 1e-12) return [v[0] + n2[0] * dist, v[1] + n2[1] * dist];
+      return [(c1 * n2[1] - c2 * n1[1]) / det, (n1[0] * c2 - n2[0] * c1) / det];
     });
   }
 
@@ -1126,9 +1183,13 @@ body.quick .adv { display: none !important; }
     function uniq(v) { v.sort(function (a, b) { return a - b; }); var r = []; v.forEach(function (x) { if (!r.length || x - r[r.length - 1] > 1e-6) r.push(x); }); return r; }
     var xs = uniq(E.map(function (q) { return q[0]; })), ys = uniq(E.map(function (q) { return q[1]; }));
     var nx = xs.length - 1, ny = ys.length - 1, inside = [], i, j;
-    for (i = 0; i < nx; i++) { inside[i] = []; for (j = 0; j < ny; j++) inside[i][j] = pip([(xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2], E); }
+    for (i = 0; i < nx; i++) {
+      inside[i] = [];
+      for (j = 0; j < ny; j++) inside[i][j] = pip([(xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2], E) &&
+        pipTol([xs[i], ys[j]], E) && pipTol([xs[i + 1], ys[j]], E) && pipTol([xs[i + 1], ys[j + 1]], E) && pipTol([xs[i], ys[j + 1]], E);
+    }
     function full(i1, i2, j1, j2) {
-      if (i1 < 0 || j1 < 0 || i2 >= nx || j2 >= ny) return false;
+      if (i1 < 0 || j1 < 0 || i2 >= nx || j2 >= ny || i1 > i2 || j1 > j2) return false;
       for (var a = i1; a <= i2; a++) for (var b = j1; b <= j2; b++) if (!inside[a][b]) return false;
       return true;
     }
@@ -1138,26 +1199,79 @@ body.quick .adv { display: none !important; }
       if (full(i1 - 1, i2, j1, j2) || full(i1, i2 + 1, j1, j2) || full(i1, i2, j1 - 1, j2) || full(i1, i2, j1, j2 + 1)) continue;
       rects.push({ x0: xs[i1], x1: xs[i2 + 1], y0: ys[j1], y1: ys[j2 + 1] });
     }
-    // уклон стороны прямоугольника = уклон стены контура, лежащей на той же линии (с наибольшим перекрытием)
-    var nE = E.length;
-    function sideK(R, s) {
-      var best = -1, bi = 0, vert = s < 2, X = [R.x0, R.x1, R.y0, R.y1][s];
+    // покрытия кровли: максимальные прямоугольники + эркеры (косые стены) вместе с полосой дома за ними
+    var covers = rects.map(function (R) { return { poly: rectPoly(R) }; }), nE = E.length;
+    function ax(a, b) { return Math.abs(a[0] - b[0]) < 1e-9 || Math.abs(a[1] - b[1]) < 1e-9; }
+    function idx(arr, v) { for (var t = 0; t < arr.length; t++) if (Math.abs(arr[t] - v) < 1e-6) return t; return -1; }
+    for (var s0 = 0; s0 < nE; s0++) {
+      if (ax(E[s0], E[(s0 + 1) % nE]) || !ax(E[(s0 - 1 + nE) % nE], E[s0])) continue;
+      for (var ln = 1; ln <= 7; ln++) {
+        var eL = (s0 + ln - 1) % nE, A = E[s0], B = E[(eL + 1) % nE];
+        if (ax(E[eL], E[(eL + 1) % nE])) continue;
+        if (!(Math.abs(A[0] - B[0]) < 1e-6 || Math.abs(A[1] - B[1]) < 1e-6)) continue;
+        var cap = []; for (var t = 0; t <= ln; t++) cap.push(E[(s0 + t) % nE]);
+        if (!pipTol([(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], E) || !isConvex(cap)) break;
+        var hz = Math.abs(A[1] - B[1]) < 1e-6, cc0 = cen2(cap), rc = null;
+        if (hz) {
+          var a1 = idx(xs, Math.min(A[0], B[0])), a2 = idx(xs, Math.max(A[0], B[0])) - 1, jl = idx(ys, A[1]);
+          if (a1 >= 0 && a2 >= a1 && jl >= 0) {
+            if (cc0[1] < A[1]) { var jj = jl; while (full(a1, a2, jl, jj)) jj++; if (jj > jl) rc = [[xs[a1], ys[jl]], [xs[a2 + 1], ys[jl]], [xs[a2 + 1], ys[jj]], [xs[a1], ys[jj]]]; }
+            else { var jk = jl - 1; while (full(a1, a2, jk, jl - 1)) jk--; if (jk < jl - 1) rc = [[xs[a1], ys[jk + 1]], [xs[a2 + 1], ys[jk + 1]], [xs[a2 + 1], ys[jl]], [xs[a1], ys[jl]]]; }
+          }
+        } else {
+          var b1 = idx(ys, Math.min(A[1], B[1])), b2 = idx(ys, Math.max(A[1], B[1])) - 1, il = idx(xs, A[0]);
+          if (b1 >= 0 && b2 >= b1 && il >= 0) {
+            if (cc0[0] < A[0]) { var ii = il; while (full(il, ii, b1, b2)) ii++; if (ii > il) rc = [[xs[il], ys[b1]], [xs[ii], ys[b1]], [xs[ii], ys[b2 + 1]], [xs[il], ys[b2 + 1]]]; }
+            else { var ik = il - 1; while (full(ik, il - 1, b1, b2)) ik--; if (ik < il - 1) rc = [[xs[ik + 1], ys[b1]], [xs[il], ys[b1]], [xs[il], ys[b2 + 1]], [xs[ik + 1], ys[b2 + 1]]]; }
+          }
+        }
+        var cv = cap;
+        if (rc) { var hh = hull(cap.concat(rc)); if (Math.abs(Math.abs(area2(hh)) - Math.abs(area2(cap)) - Math.abs(area2(rc))) < 1e-6) cv = hh; }
+        covers.push({ poly: Math.abs(area2(cv)) > 0 ? cv : cap });
+        break;
+      }
+    }
+    // уклон стороны покрытия = уклон стены контура на той же прямой (с наибольшим перекрытием); k < 0 — фронтон (ската нет)
+    var kDef = ks.filter(function (k) { return k >= 0; })[0]; if (kDef == null) kDef = 0;
+    function edgeK(p, q) {
+      var dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, best = -1, bi = -1;
       for (var e = 0; e < nE; e++) {
-        var a = E[e], b = E[(e + 1) % nE], ov;
-        if (vert) { if (Math.abs(a[0] - b[0]) > 1e-9 || Math.abs(a[0] - X) > 1e-6) continue; ov = Math.min(Math.max(a[1], b[1]), R.y1) - Math.max(Math.min(a[1], b[1]), R.y0); }
-        else { if (Math.abs(a[1] - b[1]) > 1e-9 || Math.abs(a[1] - X) > 1e-6) continue; ov = Math.min(Math.max(a[0], b[0]), R.x1) - Math.max(Math.min(a[0], b[0]), R.x0); }
+        var a = E[e], b = E[(e + 1) % nE];
+        if (Math.abs((a[0] - p[0]) * uy - (a[1] - p[1]) * ux) > 1e-6 || Math.abs((b[0] - p[0]) * uy - (b[1] - p[1]) * ux) > 1e-6) continue;
+        var t1 = (a[0] - p[0]) * ux + (a[1] - p[1]) * uy, t2 = (b[0] - p[0]) * ux + (b[1] - p[1]) * uy;
+        var ov = Math.min(Math.max(t1, t2), L) - Math.max(Math.min(t1, t2), 0);
         if (ov > best) { best = ov; bi = e; }
       }
+      if (bi < 0) return ks[0] >= 0 ? ks[0] : kDef;
+      if (ks[bi] < 0 && best <= 1e-6) return kDef;
       return ks[bi];
     }
-    rects.forEach(function (R) {
-      R.pls = rectPlanes(R).map(function (pl, s) { return mkPlane(pl.a, pl.b, pl.c, sideK(R, s), o); });
+    covers.forEach(function (C) {
+      var poly = C.poly, n = poly.length, cc = cen2(poly);
+      C.hp = []; C.pls = [];
+      for (var e = 0; e < n; e++) {
+        var p = poly[e], q = poly[(e + 1) % n], dx = q[0] - p[0], dy = q[1] - p[1], L = Math.hypot(dx, dy);
+        if (L < 1e-9) continue;
+        var a = -dy / L, b = dx / L, c = -(a * p[0] + b * p[1]);
+        if (a * cc[0] + b * cc[1] + c < 0) { a = -a; b = -b; c = -c; }
+        C.hp.push([a, b, c]);
+        var k = edgeK(p, q);
+        if (k >= 0) C.pls.push(mkPlane(a, b, c, k, o));
+      }
+      C.bb = [Math.min.apply(null, poly.map(function (q) { return q[0]; })), Math.max.apply(null, poly.map(function (q) { return q[0]; })),
+        Math.min.apply(null, poly.map(function (q) { return q[1]; })), Math.max.apply(null, poly.map(function (q) { return q[1]; }))];
     });
+    covers = covers.filter(function (C) { return C.pls.length; });
+    function inC(q, C) {
+      if (q[0] < C.bb[0] - 1e-9 || q[0] > C.bb[1] + 1e-9 || q[1] < C.bb[2] - 1e-9 || q[1] > C.bb[3] + 1e-9) return false;
+      for (var t = 0; t < C.hp.length; t++) { var h = C.hp[t]; if (h[0] * q[0] + h[1] * q[1] + h[2] < -1e-9) return false; }
+      return true;
+    }
     function roofH(q) {
       var best = -1e9;
-      rects.forEach(function (R) {
-        if (q[0] < R.x0 - 1e-9 || q[0] > R.x1 + 1e-9 || q[1] < R.y0 - 1e-9 || q[1] > R.y1 + 1e-9) return;
-        var h = Math.min(hv(R.pls[0], q), hv(R.pls[1], q), hv(R.pls[2], q), hv(R.pls[3], q));
+      covers.forEach(function (C) {
+        if (!inC(q, C)) return;
+        var h = 1e9; C.pls.forEach(function (pl) { h = Math.min(h, hv(pl, q)); });
         if (h > best) best = h;
       });
       return best;
@@ -1165,16 +1279,16 @@ body.quick .adv { display: none !important; }
 
     // куски скатов
     var pieces = [];
-    rects.forEach(function (R, ri) {
+    covers.forEach(function (R, ri) {
       var pls = R.pls;
       pls.forEach(function (f, k) {
-        var F = rectPoly(R);
+        var F = R.poly;
         pls.forEach(function (gm, m) { if (m !== k) F = clip(F, gm.A - f.A, gm.B - f.B, gm.C - f.C, 0); });
         if (F.length < 3 || Math.abs(area2(F)) < 1e-8) return;
         var parts = [F];
-        rects.forEach(function (S, sj) {
+        covers.forEach(function (S, sj) {
           if (sj === ri) return;
-          var C = rectPoly(S);
+          var C = S.poly;
           S.pls.forEach(function (gm) { C = clip(C, gm.A - f.A, gm.B - f.B, gm.C - f.C, sj < ri ? -1e-9 : 1e-9); });
           if (C.length < 3 || Math.abs(area2(C)) < 1e-8) return;
           var np = []; parts.forEach(function (pp) { np = np.concat(cdiff(pp, C)); }); parts = np;
@@ -1259,11 +1373,34 @@ body.quick .adv { display: none !important; }
     var area3d = 0;
     pieces.forEach(function (pc) { area3d += Math.abs(area2(pc.poly)) * Math.sqrt(1 + pc.pl.k * pc.pl.k); });
 
+    // фронтоны: край ската над фронтонной стеной (ветровая планка) — по изломам, с длиной по скату
+    var gab = ks.map(function (k) { return k < 0; }), gablePlan = 0;
+    E.forEach(function (a, ei) {
+      if (!gab[ei]) return;
+      var b = E[(ei + 1) % nE], dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy, ts = [0, 1];
+      gablePlan += Math.sqrt(L2);
+      pieces.forEach(function (pc) { pc.poly.forEach(function (q) {
+        var t = ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / L2;
+        if (t > 1e-6 && t < 1 - 1e-6 && Math.abs((q[0] - a[0]) * dy - (q[1] - a[1]) * dx) / Math.sqrt(L2) < 1e-6) ts.push(t);
+      }); });
+      ts = uniq(ts);
+      var P3 = ts.map(function (t) { var q = [a[0] + dx * t, a[1] + dy * t]; return [q[0], q[1], Math.max(0, roofH(q))]; });
+      var st = 0, acc = 0, dir = 0;
+      for (var m = 1; m < P3.length; m++) {
+        var dz = P3[m][2] - P3[m - 1][2], sd = Math.abs(dz) < 1e-9 ? dir : (dz > 0 ? 1 : -1);
+        if (dir && sd !== dir) { lines.push({ type: 'rake', a: [P3[st][0], P3[st][1]], b: [P3[m - 1][0], P3[m - 1][1]], len: acc, plan: Math.hypot(P3[m - 1][0] - P3[st][0], P3[m - 1][1] - P3[st][1]) }); st = m - 1; acc = 0; }
+        dir = sd;
+        acc += Math.sqrt(Math.pow(P3[m][0] - P3[m - 1][0], 2) + Math.pow(P3[m][1] - P3[m - 1][1], 2) + dz * dz);
+      }
+      var lp = P3[P3.length - 1];
+      lines.push({ type: 'rake', a: [P3[st][0], P3[st][1]], b: [lp[0], lp[1]], len: acc, plan: Math.hypot(lp[0] - P3[st][0], lp[1] - P3[st][1]) });
+    });
+
     var res = {
-      W: W, labels: labels, outW: outW, E: E, o: o, ks: ks, pieces: pieces, lines: lines, rafters: rafters,
+      W: W, labels: labels, outW: outW, E: E, o: o, ks: ks, pieces: pieces, lines: lines, rafters: rafters, gab: gab, gablePlan: gablePlan, roofH: roofH,
       maxH: maxH, maxLen: maxLen, area3d: area3d, warn: warn,
       areaW: Math.abs(area2(W)), perW: perim(W), areaE: Math.abs(area2(E)), perE: perim(E),
-      mixed: ks.some(function (k) { return Math.abs(k - ks[0]) > 1e-9; })
+      mixed: ks.some(function (k) { return k >= 0 && Math.abs(k - kDef) > 1e-9; })
     };
     engKeys.push(key); engCache[key] = res;
     if (engKeys.length > 6) delete engCache[engKeys.shift()];
@@ -1273,9 +1410,7 @@ body.quick .adv { display: none !important; }
     var n = E.length;
     for (var a = 0; a < n; a++) for (var b = a + 2; b < n; b++) {
       if (a === 0 && b === n - 1) continue;
-      var p1 = E[a], p2 = E[(a + 1) % n], q1 = E[b], q2 = E[(b + 1) % n];
-      if (Math.max(p1[0], p2[0]) >= Math.min(q1[0], q2[0]) - 1e-6 && Math.max(q1[0], q2[0]) >= Math.min(p1[0], p2[0]) - 1e-6 &&
-          Math.max(p1[1], p2[1]) >= Math.min(q1[1], q2[1]) - 1e-6 && Math.max(q1[1], q2[1]) >= Math.min(p1[1], p2[1]) - 1e-6) return true;
+      if (segCross(E[a], E[(a + 1) % n], E[b], E[(b + 1) % n])) return true;
     }
     return false;
   }
@@ -1292,12 +1427,13 @@ body.quick .adv { display: none !important; }
       g.warn = tp.err === 'open' ? 'Контур не замкнут — проверьте стены или нажмите «Замкнуть контур».' : tp.err;
       return g;
     }
-    var ks = tp.slopes.map(function (s) { return tanDeg(useSlopes && s > 0 ? s : g.deg); });
+    var ks = tp.slopes.map(function (s, i) { return tp.gables[i] ? -1 : tanDeg(useSlopes && s > 0 ? s : g.deg); });
+    if (!ks.some(function (k) { return k >= 0; })) { g.ok = false; g.warn = 'Все стены — фронтоны: у крыши нет скатов.'; return g; }
     var R = roofEngine(tp.pts, tp.labels, o, ks);
     g.R = R; g.A = R.areaW; g.P = R.perW; g.plan = R.areaE; g.area = R.area3d; g.soffit = g.plan - g.A;
     g.rise = R.maxH - o * tanDeg(g.deg); g.slope = R.maxLen; g.warn = R.warn;
-    var a = { ridge: 0, hip: 0, valley: 0, eaves: R.perE, gable: 0, abut: 0 };
-    R.lines.forEach(function (s) { a[s.type] += s.len; });
+    var a = { ridge: 0, hip: 0, valley: 0, eaves: R.perE - R.gablePlan, gable: 0, abut: 0 };
+    R.lines.forEach(function (s) { a[s.type === 'rake' ? 'gable' : s.type] += s.len; });
     LEN_KEYS.forEach(function (k) { g.auto[k] = r2(a[k]); });
     return g;
   }
@@ -1958,7 +2094,13 @@ body.quick .adv { display: none !important; }
       var Wp = R.W, nW = Wp.length;
       Wp.forEach(function (a, i) {
         var b = Wp[(i + 1) % nW], on = R.outW[i];
-        M.walls.push({ pts: [[a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], H], [a[0], a[1], H]], out: [on[0], on[1], 0], door: i === 0 });
+        var top = [[b[0], b[1], H], [a[0], a[1], H]];
+        if (R.gab && R.gab[i] && R.roofH) {
+          // фронтон: верх стены идёт по скатам (треугольник)
+          top = [];
+          for (var t = 40; t >= 0; t--) { var q = [a[0] + (b[0] - a[0]) * t / 40, a[1] + (b[1] - a[1]) * t / 40]; top.push([q[0], q[1], Math.max(H, z0 + R.roofH(q))]); }
+        }
+        M.walls.push({ pts: [[a[0], a[1], 0], [b[0], b[1], 0]].concat(top), out: [on[0], on[1], 0], door: i === 0, gable: !!(R.gab && R.gab[i]) });
       });
       M.ground.push(offsetPoly(Wp, R.outW, o + 1).map(function (q) { return [q[0], q[1], 0]; }));
       R.pieces.forEach(function (pc) {
@@ -2320,13 +2462,13 @@ body.quick .adv { display: none !important; }
   function planInfo(p, g) {
     if (!g.ok) return '';
     var R = g.R2; if (!R) return '';
-    var sums = { ridge: [0, 0], hip: [0, 0], valley: [0, 0] };
+    var sums = { ridge: [0, 0], hip: [0, 0], valley: [0, 0], rake: [0, 0] };
     (R.lines || []).forEach(function (s) { if (sums[s.type]) { sums[s.type][0]++; sums[s.type][1] += shownLen(s); } });
     var raf = (R.rafters || []).map(function (r) { return shownLen(r); }), rmax = raf.length ? Math.max.apply(null, raf) : 0;
     function row(name, s) { return s[0] ? '<span>' + name + ' · ' + s[0] + ' шт</span><span class="v">' + fmt(s[1], 2) + ' м</span>' : ''; }
-    return row('Конёк', sums.ridge) + row('Рёбра', sums.hip) + row('Ендовы', sums.valley) +
+    return row('Конёк', sums.ridge) + row('Рёбра', sums.hip) + row('Ендовы', sums.valley) + row('Фронтоны (ветровая планка)', sums.rake) +
       (rmax ? '<span>Самое длинное стропило</span><span class="v">' + fmt(rmax, 2) + ' м</span>' : '') +
-      '<span>Карниз по свесу</span><span class="v">' + fmt(perim(R.E), 2) + ' м</span>' +
+      '<span>Карниз по свесу</span><span class="v">' + fmt(perim(R.E) - (R.gablePlan || 0), 2) + ' м</span>' +
       '<span class="s">Размеры на плане в сантиметрах. Длины конька, рёбер, ендов и стропил — по скату, ' +
       (planLen === 'wall' ? '<b>от стены</b>, без свеса. Свес ' + fmt(R.o * 100, 0) + ' см материалы учитывают сами. ' : '<b>со свесом</b> ' + fmt(R.o * 100, 0) + ' см. ') +
       (R.mixed ? 'Уклоны скатов — по стенам (основной ' + fmt(g.deg, 1) + '°). Свесы на одной высоте.' : 'Все скаты с одинаковым уклоном ' + fmt(g.deg, 1) + '°.') + '</span>';
@@ -2363,16 +2505,63 @@ body.quick .adv { display: none !important; }
   }
 
   /* ---------- контур: редактор стен ---------- */
+  var wallMenu = -1, bumpType = 'rect';
+  var TO_DIAG = { R: 'UR', D: 'DR', L: 'DL', U: 'UL' }, TO_STR = { UR: 'R', DR: 'D', DL: 'L', UL: 'U' };
+  function fmt3(m) { return String(Math.round(m * 1000) / 1000).replace('.', ','); }
+  function renderBump() {
+    var sel = $('bump-wall'); if (!sel) return;
+    var cur = sel.value, ws = P.walls || [], n = ws.length;
+    sel.innerHTML = ws.map(function (w, i) { return isDiag(w.d) ? '' : '<option value="' + i + '">' + letter(i) + '→' + letter((i + 1) % n) + ' · ' + (wlen(w.len) > 0 ? esc(w.len) + ' м' : '—') + '</option>'; }).join('');
+    if (cur && sel.querySelector('option[value="' + cur + '"]')) sel.value = cur;
+    $('bt-rect').setAttribute('aria-pressed', bumpType === 'rect'); $('bt-bay').setAttribute('aria-pressed', bumpType === 'bay');
+    $('bump-gtgl').hidden = bumpType !== 'rect';
+    var w = num($('bump-w').value), d = num($('bump-d').value), info = '';
+    if (bumpType === 'bay' && w > 0 && d > 0) info = w - 2 * d > 0.2 ? 'Боковые стены по ' + fmt(d * Math.SQRT2, 2) + ' м под 45°, передняя — ' + fmt(w - 2 * d, 2) + ' м.' : 'Вынос слишком большой: передняя стена получится меньше 20 см.';
+    $('bump-info').textContent = info;
+  }
+  function diagOf(a, b) { var v = a === 'U' || a === 'D' ? a : b, h = a === 'L' || a === 'R' ? a : b; return v + h; }
+  function addBump() {
+    var i = num($('bump-wall').value), w = P.walls[i];
+    if (!w || isDiag(w.d)) { toast('Выберите прямую стену'); return; }
+    var tp = tracePoly(P.walls);
+    if (!tp.closed) { toast('Сначала замкните контур дома'); return; }
+    var L = wlen(w.len), off = wlen($('bump-off').value) || 0, wd = wlen($('bump-w').value), dp = wlen($('bump-d').value);
+    if (!(wd > 0) || !(dp > 0)) { toast('Введите ширину и вынос'); return; }
+    if (off + wd > L + 1e-6) { toast('Не помещается: стена ' + fmt(L, 2) + ' м'); return; }
+    if (bumpType === 'bay' && wd - 2 * dp < 0.2) { toast('Для эркера вынос должен быть меньше половины ширины'); return; }
+    var v = DIRV[w.d], sg = area2(tp.pts) > 0 ? 1 : -1, nx = sg * v[1], ny = -sg * v[0];
+    var out = Math.abs(nx) > 0.5 ? (nx > 0 ? 'R' : 'L') : (ny > 0 ? 'D' : 'U'), back = OPP[out], parts = [];
+    function wall(d, len, extra) { var o = { d: d, len: len }; if (w.a) o.a = w.a; if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; }); return o; }
+    if (off > 1e-6) parts.push(wall(w.d, m2s(off)));
+    if (bumpType === 'bay') {
+      parts.push(wall(diagOf(w.d, out), fmt3(dp * Math.SQRT2)), wall(w.d, m2s(wd - 2 * dp)), wall(diagOf(w.d, back), fmt3(dp * Math.SQRT2)));
+    } else {
+      parts.push(wall(out, m2s(dp)), wall(w.d, m2s(wd), $('bump-g').checked ? { g: true } : null), wall(back, m2s(dp)));
+    }
+    var rest = L - off - wd;
+    if (rest > 1e-3) parts.push(wall(w.d, m2s(rest)));
+    var before = P.walls.slice();
+    P.walls.splice.apply(P.walls, [i, 1].concat(parts));
+    if (!tracePoly(P.walls).closed) { P.walls = before; toast('Так не получается — проверьте размеры'); renderWalls(); return; }
+    wallMenu = -1; renderWalls(); updateObject(); saveDraft();
+    toast((bumpType === 'bay' ? 'Эркер' : 'Выступ') + ' добавлен на стену ' + letter(i));
+  }
   function renderWalls() {
     var ws = P.walls || [], n = ws.length, html = '';
     ws.forEach(function (w, i) {
-      html += '<div class="wrow"><span class="wl">' + letter(i) + '→' + letter(n ? (i + 1) % n : 0) + '</span><span class="dirs" role="group" aria-label="Направление стены ' + letter(i) + '">' +
-        ['L', 'U', 'D', 'R'].map(function (d) {
+      html += '<div class="wrow"><span class="wl">' + letter(i) + '→' + letter(n ? (i + 1) % n : 0) + (w.g ? '<span class="gmark" title="фронтон">△</span>' : '') + '</span><span class="dirs" role="group" aria-label="Направление стены ' + letter(i) + '">' +
+        (isDiag(w.d) ? ['UL', 'UR', 'DL', 'DR'] : ['L', 'U', 'D', 'R']).map(function (d) {
           return '<button type="button" data-act="wdir" data-i="' + i + '" data-d="' + d + '" aria-pressed="' + (w.d === d) + '" aria-label="' + DIRNAME[d] + '">' + ARROW[d] + '</button>';
         }).join('') +
-        '</span><input class="inp" id="w-' + i + '" data-wall="' + i + '" type="text" inputmode="decimal" autocomplete="off" value="' + esc(w.len) + '" placeholder="м" aria-label="Длина стены ' + letter(i) + '"><button type="button" class="icon-btn" data-act="wdel" data-i="' + i + '" aria-label="Удалить стену ' + letter(i) + '">×</button></div>';
+        '</span><input class="inp" id="w-' + i + '" data-wall="' + i + '" type="text" inputmode="decimal" autocomplete="off" value="' + esc(w.len) + '" placeholder="м" aria-label="Длина стены ' + letter(i) + '"><button type="button" class="icon-btn" data-act="wmenu" data-i="' + i + '" aria-label="Ещё для стены ' + letter(i) + '" aria-expanded="' + (wallMenu === i) + '">⋯</button></div>';
+      if (wallMenu === i) html += '<div class="wmenu">' +
+        '<button type="button" class="btn small" data-act="wdiag" data-i="' + i + '">' + (isDiag(w.d) ? '↔ Прямо' : '⤢ Под 45°') + '</button>' +
+        '<button type="button" class="btn small" data-act="wgable" data-i="' + i + '" aria-pressed="' + !!w.g + '">△ Фронтон' + (w.g ? ' ✓' : '') + '</button>' +
+        '<button type="button" class="btn small" data-act="wins" data-i="' + i + '">+ Стена после</button>' +
+        '<button type="button" class="btn small danger" data-act="wdel" data-i="' + i + '">× Удалить</button></div>';
     });
     $('walls').innerHTML = html;
+    renderBump();
     if (P.wallSlopes) {
       var rows = $('walls').querySelectorAll('.wrow');
       ws.forEach(function (w, i) {
@@ -2795,7 +2984,17 @@ body.quick .adv { display: none !important; }
     }
     if (act === 'wpreset') { P.walls = preset(btn.getAttribute('data-k')); renderWalls(); updateObject(); saveDraft(); return; }
     if (act === 'wdir') { P.walls[num(btn.getAttribute('data-i'))].d = btn.getAttribute('data-d'); renderWalls(); updateObject(); saveDraft(); return; }
-    if (act === 'wdel') { P.walls.splice(num(btn.getAttribute('data-i')), 1); renderWalls(); updateObject(); saveDraft(); return; }
+    if (act === 'wdel') { P.walls.splice(num(btn.getAttribute('data-i')), 1); wallMenu = -1; renderWalls(); updateObject(); saveDraft(); return; }
+    if (act === 'wmenu') { var mi = num(btn.getAttribute('data-i')); wallMenu = wallMenu === mi ? -1 : mi; renderWalls(); return; }
+    if (act === 'wdiag') { var wd0 = P.walls[num(btn.getAttribute('data-i'))]; wd0.d = isDiag(wd0.d) ? TO_STR[wd0.d] : TO_DIAG[wd0.d]; renderWalls(); updateObject(); saveDraft(); return; }
+    if (act === 'wgable') { var wg0 = P.walls[num(btn.getAttribute('data-i'))]; if (wg0.g) delete wg0.g; else wg0.g = true; renderWalls(); updateObject(); saveDraft(); return; }
+    if (act === 'wins') {
+      var ii = num(btn.getAttribute('data-i')), w0 = P.walls[ii];
+      P.walls.splice(ii + 1, 0, { d: w0 ? TURN[w0.d] : 'R', len: '' }); wallMenu = -1; renderWalls(); updateObject(); saveDraft();
+      var ni = $('w-' + (ii + 1)); if (ni) ni.focus(); return;
+    }
+    if (act === 'bump-type') { bumpType = btn.getAttribute('data-val'); renderBump(); return; }
+    if (act === 'bump-add') { addBump(); return; }
     if (act === 'wadd') {
       var lw = P.walls[P.walls.length - 1];
       P.walls.push({ d: lw ? TURN[lw.d] : 'R', len: '' }); renderWalls(); updateObject(); saveDraft();
@@ -2905,6 +3104,7 @@ body.quick .adv { display: none !important; }
       return;
     }
     if (el.getAttribute('data-board')) { boardLen = el.value; lsSet('krv.boardlen.v1', boardLen); return; }
+    if (el.id === 'bump-w' || el.id === 'bump-d') { renderBump(); return; }
     var sm = el.getAttribute('data-smax');
     if (sm) {
       var sp = sm.split('|'); if (!P.sheetMax) P.sheetMax = {}; if (!P.sheetMax[sp[0]]) P.sheetMax[sp[0]] = {};
@@ -2931,7 +3131,7 @@ body.quick .adv { display: none !important; }
     var wsl = el.getAttribute('data-wslope');
     if (wsl != null) { P.walls[num(wsl)].a = el.value; saveDraft(); updateObject(); return; }
     var wi = el.getAttribute('data-wall');
-    if (wi != null) { P.walls[num(wi)].len = el.value; saveDraft(); updateObject(); return; }
+    if (wi != null) { P.walls[num(wi)].len = el.value; saveDraft(); updateObject(); renderBump(); return; }
     var ri = el.getAttribute('data-rect');
     if (ri != null) { P.rects[num(ri)][el.getAttribute('data-k')] = el.value; saveDraft(); updateObject(); return; }
     var q = el.getAttribute('data-q');
