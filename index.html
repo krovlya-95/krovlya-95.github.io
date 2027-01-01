@@ -224,7 +224,8 @@ body.quick .adv { display: none !important; }
 
 /* уклон у стены */
 .drawwrap { background: #f3f5f1; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
-#drawSvg { width: 100%; aspect-ratio: 1 / 1; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#drawSvg { width: 100%; height: 340px; display: block; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+@supports (aspect-ratio: 1 / 1) { #drawSvg { height: auto; aspect-ratio: 1 / 1; } }
 .dedit { border: 2px solid var(--accent); border-radius: 16px; padding: 12px; }
 .dedit .dirs8 { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
 .dedit .dirs8 button { min-height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); font-size: 18px; color: inherit; }
@@ -989,7 +990,7 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '3.5 от 28.12.2026';
+  var APP_VERSION = '3.6 от 01.01.2027';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyPlanLen() {
@@ -2628,6 +2629,11 @@ body.quick .adv { display: none !important; }
     el.textContent = txt; el.className = 'wstat ' + (ok ? 'ok' : 'bad');
     $('btnClose').hidden = ok || !(tp.err === 'open' && P.walls && P.walls.length >= 2);
   }
+  // если на телефоне что-то сломалось — показать ошибку (удобно прислать скриншот)
+  window.addEventListener('error', function (ev) {
+    try { if (window.__errShown) return; window.__errShown = 1; toast('Ошибка: ' + (ev.message || '?') + ' (строка ' + (ev.lineno || '?') + ')'); } catch (er) { }
+  });
+
   /* ---------- чертёж стен пальцем ---------- */
   var wView = lsGet('krv.wview.v1', 'draw'), dSel = -1, dDrag = null, dVB = null;
   var OCT = ['R', 'DR', 'D', 'DL', 'L', 'UL', 'U', 'UR'];
@@ -2661,6 +2667,8 @@ body.quick .adv { display: none !important; }
     if (!dDrag || !dVB) dVB = drawView(prev ? pts.concat([prev.end]) : pts);
     var vb = dVB, u = vb.s / 340, o = '';
     svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.s + ' ' + vb.s);
+    // старый Safari (iOS до 15) не знает aspect-ratio — делаем квадрат сами
+    if (!(window.CSS && CSS.supports && CSS.supports('aspect-ratio', '1 / 1')) && svg.clientWidth) svg.style.height = svg.clientWidth + 'px';
     for (var gx = Math.floor(vb.x); gx <= vb.x + vb.s; gx++) o += '<path d="M' + gx + ' ' + vb.y + 'V' + (vb.y + vb.s) + '" stroke="' + (gx % 5 ? '#dfe4dc' : '#c3cbc0') + '" stroke-width="' + (u * (gx % 5 ? 0.8 : 1.4)) + '"/>';
     for (var gy = Math.floor(vb.y); gy <= vb.y + vb.s; gy++) o += '<path d="M' + vb.x + ' ' + gy + 'H' + (vb.x + vb.s) + '" stroke="' + (gy % 5 ? '#dfe4dc' : '#c3cbc0') + '" stroke-width="' + (u * (gy % 5 ? 0.8 : 1.4)) + '"/>';
     var tp = tracePoly(ws);
@@ -2768,6 +2776,19 @@ body.quick .adv { display: none !important; }
     }
     svg.addEventListener('pointerup', end);
     svg.addEventListener('pointercancel', function () { dDrag = null; drawSvg(null); });
+    if (!window.PointerEvent) {
+      // старый iPhone (iOS до 13): те же действия через касания
+      var T = function (type, e) { var t = (e.changedTouches || e.touches)[0]; if (!t) return; return { clientX: t.clientX, clientY: t.clientY, pointerId: 1, preventDefault: function () { e.preventDefault(); } }; };
+      var h = {};
+      ['pointerdown', 'pointermove', 'pointerup'].forEach(function (k) { h[k] = null; });
+      svg.addEventListener('touchstart', function (e) { e.preventDefault(); var q = T('s', e); if (q && wView === 'draw') { if (!dVB) dVB = drawView(wallPts(P.walls || [])); dDrag = { sx: q.clientX, sy: q.clientY, moved: false, snap: null }; } }, { passive: false });
+      svg.addEventListener('touchmove', function (e) {
+        e.preventDefault(); var q = T('m', e); if (!q || !dDrag) return;
+        if (!dDrag.moved && Math.hypot(q.clientX - dDrag.sx, q.clientY - dDrag.sy) < 10) return;
+        dDrag.moved = true; var pts = wallPts(P.walls || []); dDrag.snap = snapSeg(pts[pts.length - 1], pt(q)); drawSvg(dDrag.snap);
+      }, { passive: false });
+      svg.addEventListener('touchend', function (e) { e.preventDefault(); var q = T('e', e); if (q) end(q); }, { passive: false });
+    }
   }
 
   function closeWalls() {
