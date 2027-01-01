@@ -498,7 +498,8 @@ body.quick .adv { display: none !important; }
         <div class="tgl adv"><label for="f-wallSlopes">Разные уклоны по стенам<small>Например, вальмы круче основных скатов</small></label><span class="sw"><input type="checkbox" id="f-wallSlopes" data-f="wallSlopes"><i></i></span></div>
         <p class="wstat" id="wallStatus" role="status"></p>
       </div>
-        <div class="bump stack" id="bumpBox" style="margin-top:12px" hidden>
+        <button type="button" class="btn" id="toDraw" data-act="to-draw" style="margin-top:12px" hidden>✏ Начертить дом пальцем</button>
+<div class="bump stack" id="bumpBox" style="margin-top:12px" hidden>
           <b>Выступ или эркер на стене</b>
           <p class="hint" style="margin:0">Вход с фронтоном, «ромбик» с тремя окнами. Приложение само разрежет стену и добавит новые стены.</p>
           <div class="seg c2" role="group" aria-label="Тип">
@@ -685,6 +686,7 @@ body.quick .adv { display: none !important; }
           <li><b>Вальмовая</b> — четыре ската: два больших и два треугольных на торцах. Дом — прямоугольник, вводите длину и ширину.</li>
           <li><b>Односкатная</b> — один скат, высокая сторона сзади.</li>
           <li><b>По плану</b> — дом любой формы: Г, Т, П, с выступами и эркерами. Вы обходите дом по стенам, приложение само строит скаты, рёбра и ендовы.</li>
+          <li>В вальмовой и двускатной есть кнопка <b>«✏ Начертить дом пальцем»</b> — дом переходит в «По плану» с чертежом.</li>
           <li><b>✏ Чертёж</b> (в «По плану»): ведите пальцем от зелёной точки A — стена ляжет ровно или под 45°, длина с шагом 0,5 м. Нажмите на стену — впишите точную длину, смените направление, фронтон, «Разделить», «Удалить». Если после правки контур разомкнулся — кнопка «Подогнать стену» исправит противоположную. Доведите линию до точки A — контур замкнётся. «☰ Списком» — прежний ввод цифрами, это те же стены.</li>
           <li><b>Выступ с фронтоном</b> (вход) и <b>эркер-«ромбик»</b>: блок «Выступ или эркер на стене» под стенами — выберите стену, отступ от её начала, ширину и вынос. Стена разрежется сама. Эркер — боковые стены под 45°.</li>
           <li>Кнопка <b>⋯</b> у стены: «Под 45°» (косая стена), «Фронтон» (над стеной треугольник, ската нет — считается ветровая планка), «Стена после» (вставить в середину), «Удалить».</li>
@@ -990,7 +992,7 @@ body.quick .adv { display: none !important; }
   // черновик (ещё не в архиве) всегда с сегодняшней датой; сохранённая смета хранит свою
   if (!P.savedId) P.date = today();
   // ВЕРСИЯ: менять при каждой выкладке — по ней видно, обновилось ли приложение у мастера
-  var APP_VERSION = '3.6 от 01.01.2027';
+  var APP_VERSION = '3.7 от 01.01.2027';
   var tab = lsGet(KEY.tab, 'object');
   var mode = lsGet('krv.mode.v1', 'quick'); // быстрая смета по умолчанию
   function applyPlanLen() {
@@ -2836,6 +2838,7 @@ body.quick .adv { display: none !important; }
     if (isPlan) wallStatus();
     var bumpOk = isPlan || P.roofType === 'hip' || P.roofType === 'gable';
     $('bumpBox').hidden = !bumpOk;
+    $('toDraw').hidden = isPlan || !(P.roofType === 'hip' || P.roofType === 'gable');
     if (bumpOk && document.activeElement !== $('bump-wall')) renderBump();
     $('planCard').hidden = complex;
     $('hipAngleBox').hidden = P.roofType !== 'hip' || num(P.ridgeLen) > 0;
@@ -3194,6 +3197,17 @@ body.quick .adv { display: none !important; }
     }
     if (act === 'wpreset') { P.walls = preset(btn.getAttribute('data-k')); renderWalls(); updateObject(); saveDraft(); return; }
     if (act === 'wdir') { P.walls[num(btn.getAttribute('data-i'))].d = btn.getAttribute('data-d'); renderWalls(); updateObject(); saveDraft(); return; }
+    if (act === 'to-draw') {
+      // простой дом → «По плану» с чертежом: если размеры есть — те же 4 стены, иначе пустой чертёж
+      var hasLW = num(P.length) > 0 && num(P.width) > 0;
+      P.walls = hasLW ? rectWalls(P) : [];
+      if (P.roofType === 'hip' && num(P.hipAngle) > 0 && hasLW) P.wallSlopes = true;
+      P.roofType = 'plan'; wView = 'draw'; lsSet('krv.wview.v1', wView); dSel = -1; dVB = null;
+      renderWalls(); drawEvents(); updateObject(); saveDraft();
+      var db = $('drawBox'); if (db && db.scrollIntoView) try { db.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (er) { }
+      toast(hasLW ? 'Дом переведён в «По плану» — стены можно править на чертеже' : 'Чертите дом пальцем от точки A');
+      return;
+    }
     if (act === 'wview') { wView = btn.getAttribute('data-val'); lsSet('krv.wview.v1', wView); dSel = -1; dVB = null; renderWalls(); drawEvents(); return; }
     if (act === 'd-done') { dSel = -1; renderDraw(); return; }
     if (act === 'd-fit') { P.walls[num(btn.getAttribute('data-i'))].len = fmt3(num(btn.getAttribute('data-to'))); renderWalls(); updateObject(); saveDraft(); toast(tracePoly(P.walls).closed ? 'Контур замкнут' : 'Проверьте стены'); return; }
